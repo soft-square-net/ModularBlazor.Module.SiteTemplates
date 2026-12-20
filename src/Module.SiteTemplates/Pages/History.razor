@@ -51,8 +51,8 @@
       }
       @foreach (var kind in EditorLists.Kinds.Where(_editor.Has))
       {
-        <h3 class="mud-typography mud-typography-subtitle1">@L[kind == EditorLists.Home ? "Home page" : kind == EditorLists.Section ? "Section pages" : "Tag pages"]</h3>
-        <TemplatePreview Rows="_editor.Preview(kind, _ => null)" Language="@Language" />
+        <h3 class="mud-typography mud-typography-subtitle1">@L[Editor.KindName(kind)]</h3>
+        <TemplatePreview Rows="_editor.Preview(kind, _ => null)" Language="@Language" Kind="@kind" />
       }
     </section>
   }

@@ -23,6 +23,9 @@ public class EditorRules
     [InlineData("home")]
     [InlineData("section")]
     [InlineData("tag")]
+    [InlineData("author")]
+    [InlineData("kind")]
+    [InlineData("post")]
     public void What_the_editor_starts_and_adds_is_valid(string kind)
     {
         var editor = new TemplateEditor();
@@ -37,6 +40,22 @@ public class EditorRules
         row.Regions.Sum(r => r.Width).ShouldBe(12);
         editor.CanAdd(kind, row).ShouldBeFalse();
         Server(editor).Validate().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_post_page_takes_no_view_of_its_article_and_an_author_page_no_widgets()
+    {
+        var editor = new TemplateEditor();
+        editor.Start("post", sidebar: true);
+        var article = editor.Pages["post"][0].Regions[0];
+        (article.Display, article.Limit) = ("card", 5);
+
+        var sent = editor.ToSave(null).Templates!["post"].Rows!.First().Regions!.First();
+
+        (sent.Display, sent.Limit).ShouldBe((null, null));
+        EditorLists.TypesOf("author").ShouldNotContain(EditorLists.Widgets);
+        var server = SiteTemplatesJson.Read("""{"templates":{"author":{"rows":[{"regions":[{"id":"main-1","type":"main","width":8},{"id":"w","type":"widgets","width":4,"area":"home.sidebar"}]}]},"post":{"rows":[{"regions":[{"id":"main-1","type":"main","limit":5}]}]}}}""");
+        server.Validate().ShouldBe(["author: region 'w': this page has no widget areas.", "post: region 'main-1': the article takes no view or number of posts."]);
     }
 
     [Fact]

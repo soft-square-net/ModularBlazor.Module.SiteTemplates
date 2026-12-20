@@ -54,7 +54,7 @@ public class UseCaseTests
     [Fact]
     public async Task Invalid_templates_are_refused_with_every_problem()
     {
-        var result = await Save.Handle(new SaveTemplatesCommand(0, Sample.Set("author", [Sample.Main()]), null), Ct);
+        var result = await Save.Handle(new SaveTemplatesCommand(0, Sample.Set("magazine", [Sample.Main()]), null), Ct);
 
         result.Status.ShouldBe(ResultStatus.Invalid);
         result.ValidationErrors.ShouldNotBeEmpty();
@@ -74,7 +74,7 @@ public class UseCaseTests
     {
         (await Public(null, "home", "ar")).Status.ShouldBe(ResultStatus.NotFound);
         (await Public(Sample.Home(), "tag", "ar")).Status.ShouldBe(ResultStatus.NotFound);
-        (await Public(null, "post", "ar")).Status.ShouldBe(ResultStatus.Invalid);
+        (await Public(null, "magazine", "ar")).Status.ShouldBe(ResultStatus.Invalid);
     }
 
     [Fact]

@@ -47,14 +47,19 @@
 @code {
   [Parameter, EditorRequired] public IReadOnlyList<IReadOnlyList<PreviewCell>> Rows { get; set; } = [];
   [Parameter] public string Language { get; set; } = "ar";
+  [Parameter] public string Kind { get; set; } = EditorLists.Home;
 
   private IStringLocalizer? _l;
   private IStringLocalizer L => _l ??= Texts.Create(GetType());
 
-  private static string Label(RegionModel region) => region.Type switch
+  private string Label(RegionModel region) => region.Type switch
   {
+    EditorLists.Main when Kind == EditorLists.Post => "The post",
     EditorLists.Main => "Page list", EditorLists.Posts => "Post list",
-    EditorLists.Widgets => region.Area == "home.after-list" ? "Widgets under the list" : "Widgets sidebar",
+    EditorLists.Widgets => region.Area switch
+    {
+      "home.after-list" => "Widgets under the list", "post.after-body" => "Widgets under the post", _ => "Widgets sidebar"
+    },
     _ => "Text"
   };
 }

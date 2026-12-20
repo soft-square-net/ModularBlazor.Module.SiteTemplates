@@ -5,9 +5,12 @@ namespace soft.square.net.WebApi.Modules.SiteTemplates.Core.Templates;
 /// <summary>The page kinds a template can be made for (a closed list).</summary>
 public static class PageKinds
 {
-    public const string Home = "home", Section = "section", Tag = "tag";
+    public const string Home = "home", Section = "section", Tag = "tag", Author = "author", Kind = "kind";
 
-    public static IReadOnlyList<string> All { get; } = [Home, Section, Tag];
+    /// <summary>A post that has no design of its own: its main region is the article.</summary>
+    public const string Post = "post";
+
+    public static IReadOnlyList<string> All { get; } = [Home, Section, Tag, Author, Kind, Post];
 
     /// <summary>The Widgets module's areas a template of this kind may place (its contract with Module.Site).</summary>
     public static IReadOnlyList<string> WidgetAreasOf(string kind) => kind switch
@@ -15,13 +18,14 @@ public static class PageKinds
         Home => ["home.after-list", "home.sidebar"],
         Section => ["section.sidebar"],
         Tag => ["tag.sidebar"],
+        Post => ["post.sidebar", "post.after-body"],
         _ => []
     };
 }
 
 public static class RegionTypes
 {
-    /// <summary>The page's own list, with paging: exactly one in a template.</summary>
+    /// <summary>The page's own list, with paging (on a post page, the article): exactly one in a template.</summary>
     public const string Main = "main";
 
     /// <summary>A fixed list of posts from a <see cref="RegionSource"/>.</summary>
@@ -170,6 +174,9 @@ public sealed partial record SiteTemplateSet
         if (region.Display is { } display && (!list || display.Length > DisplayMaxLength || !KeyPattern().IsMatch(display)))
             add($"{name}: only a list takes a view, a key of lowercase words joined by '-'.");
 
+        if (kind == PageKinds.Post && region.Type == RegionTypes.Main && (region.Display is not null || region.Limit is not null))
+            add($"{name}: the article takes no view or number of posts.");
+
         var max = region.Type == RegionTypes.Main ? MaxPageSize : MaxPosts;
         if (region.Limit is { } limit && (!list || limit < 1 || limit > max))
             add(list ? $"{name}: the number of posts is 1 to {max}." : $"{name}: only a list takes a number of posts.");
@@ -179,7 +186,9 @@ public sealed partial record SiteTemplateSet
 
         if (region.Type == RegionTypes.Widgets)
         {
-            if (region.Area is null || !PageKinds.WidgetAreasOf(kind).Contains(region.Area))
+            if (PageKinds.WidgetAreasOf(kind).Count == 0)
+                add($"{name}: this page has no widget areas.");
+            else if (region.Area is null || !PageKinds.WidgetAreasOf(kind).Contains(region.Area))
                 add($"{name}: the area is one of {string.Join(", ", PageKinds.WidgetAreasOf(kind))}.");
             else if (!areas.Add(region.Area)) add($"{name}: the area '{region.Area}' is placed twice.");
         }

@@ -5,10 +5,10 @@ namespace soft.square.net.Module.SiteTemplates;
 /// <summary>The closed lists the server validates against (a test keeps them equal to Core's).</summary>
 public static class EditorLists
 {
-    public const string Home = "home", Section = "section", Tag = "tag";
+    public const string Home = "home", Section = "section", Tag = "tag", Author = "author", PostType = "kind", Post = "post";
     public const string Main = "main", Posts = "posts", Widgets = "widgets", Text = "text";
     public const string Latest = "latest", Term = "term", Kind = "kind", Concept = "concept";
-    public static readonly IReadOnlyList<string> Kinds = [Home, Section, Tag];
+    public static readonly IReadOnlyList<string> Kinds = [Home, Section, Tag, Author, PostType, Post];
     public static readonly IReadOnlyList<string> Types = [Main, Posts, Widgets, Text];
     public static readonly IReadOnlyList<string> Sources = [Latest, Term, Kind, Concept];
     public static readonly IReadOnlyList<string> Views = ["card", "teaser", "list-item"];
@@ -18,8 +18,14 @@ public static class EditorLists
     {
         Home => ["home.sidebar", "home.after-list"],
         Section => ["section.sidebar"],
-        _ => ["tag.sidebar"]
+        Tag => ["tag.sidebar"],
+        Post => ["post.sidebar", "post.after-body"],
+        _ => []
     };
+
+    /// <summary>The blocks a page of this kind can hold.</summary>
+    public static IReadOnlyList<string> TypesOf(string kind) =>
+        AreasOf(kind).Count > 0 ? Types : [.. Types.Where(t => t != Widgets)];
 }
 
 /// <summary>One region as the editor shows it: flat fields for Arabic and English; other languages ride along untouched.</summary>
@@ -96,7 +102,7 @@ public sealed class TemplateEditor
         Pages[kind] = [];
         var row = AddRow(kind);
         Add(kind, row, EditorLists.Main).Width = sidebar ? 8 : 12;
-        if (sidebar) Add(kind, row, EditorLists.Widgets);
+        if (sidebar && EditorLists.AreasOf(kind).Count > 0) Add(kind, row, EditorLists.Widgets);
     }
 
     public void RemoveTemplate(string kind) => Pages.Remove(kind);
@@ -152,7 +158,7 @@ public sealed class TemplateEditor
     {
         var used = Pages[kind].SelectMany(r => r.Regions).Select(r => r.Area).ToHashSet();
         var areas = EditorLists.AreasOf(kind);
-        return areas.FirstOrDefault(a => !used.Contains(a)) ?? areas[0];
+        return areas.FirstOrDefault(a => !used.Contains(a)) ?? areas.FirstOrDefault() ?? "";
     }
 
     /// <summary>
@@ -170,7 +176,7 @@ public sealed class TemplateEditor
             {
                 IReadOnlyList<PreviewPost> posts = [];
                 var hidden = false;
-                if (region.IsList && postsOf(region) is { } all)
+                if (region.IsList && !(kind == EditorLists.Post && region.Type == EditorLists.Main) && postsOf(region) is { } all)
                 {
                     var limit = region.Limit ?? (region.Type == EditorLists.Main ? 20 : 6);
                     // The main list is its first page less what was shown above it; a posts region skips and goes on.
@@ -194,7 +200,7 @@ public sealed class TemplateEditor
         Templates = Pages.ToDictionary(p => p.Key, p => new PageTemplate
         {
             Rows = p.Value.Where(r => r.Regions.Count > 0)
-                .Select(r => new TemplateRow { Regions = r.Regions.Select(ToRegion).ToList() }).ToList()
+                .Select(r => new TemplateRow { Regions = r.Regions.Select(m => ToRegion(p.Key, m)).ToList() }).ToList()
         })
     };
 
@@ -223,10 +229,10 @@ public sealed class TemplateEditor
     }
 
     /// <summary>Only what the region's type takes: what was typed for another type is not sent.</summary>
-    private static Region ToRegion(RegionModel r)
+    private static Region ToRegion(string kind, RegionModel r)
     {
         var region = new Region { Id = r.Id, Type = r.Type, Width = r.Width };
-        if (r.IsList)
+        if (r.IsList && !(kind == EditorLists.Post && r.Type == EditorLists.Main))
         {
             region.Display = Clean(r.Display);
             region.Limit = r.Limit;

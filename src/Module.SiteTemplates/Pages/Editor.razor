@@ -1,7 +1,7 @@
 @page "/sitetemplates"
 @inherits SiteTemplatesPageBase
 @*
-  The templates of the public site's home, section and tag pages: rows of regions as forms, with a preview. Every save is a
+  The templates of the public site's home, section, tag, author, post type and post pages: rows of regions as forms, with a preview. Every save is a
   new version based on the one opened (409 when someone saved since). Reading needs sitetemplates.read, saving
   sitetemplates.manage.
 *@
@@ -42,9 +42,16 @@
       {
         <section class="mud-paper mud-elevation-1 st-card">
           <p>@L["This page has no template: the site draws its built-in layout."]</p>
+          @if (_kind == EditorLists.Post)
+          {
+            <p class="st-muted">@L["For posts without a design of their own. A designed post keeps its design."]</p>
+          }
           <div class="st-actions">
-            <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => Start(true)">@L["Start with a list and a sidebar"]</button>
-            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => Start(false)">@L["Start with the list alone"]</button>
+            @if (EditorLists.AreasOf(_kind).Count > 0)
+            {
+              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => Start(true)">@L[_kind == EditorLists.Post ? "Start with the post and a sidebar" : "Start with a list and a sidebar"]</button>
+            }
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => Start(false)">@L[_kind == EditorLists.Post ? "Start with the post alone" : "Start with the list alone"]</button>
           </div>
         </section>
       }
@@ -70,7 +77,7 @@
                 <div class="st-head">
                   <label class="st-field"><span>@L["Block"]</span>
                     <select class="mud-input-slot" @bind="r.Type" @bind:after="() => Changed(r)">
-                      @foreach (var t in EditorLists.Types) { <option value="@t">@L[TypeName(t)]</option> }
+                      @foreach (var t in EditorLists.TypesOf(_kind)) { <option value="@t">@L[TypeName(t, _kind)]</option> }
                     </select>
                   </label>
                   <label class="st-field"><span>@L["Width"]</span>
@@ -98,7 +105,7 @@
                       </label>
                     }
                   }
-                  @if (r.IsList)
+                  @if (r.IsList && !(_kind == EditorLists.Post && r.Type == EditorLists.Main))
                   {
                     <label class="st-field"><span>@L["View"]</span>
                       <input class="mud-input-slot" dir="ltr" maxlength="64" list="st-views" @bind="r.Display" placeholder="@L["The site's view"]" />
@@ -129,9 +136,9 @@
               </div>
             }
             <div class="st-actions">
-              @foreach (var t in EditorLists.Types)
+              @foreach (var t in EditorLists.TypesOf(_kind))
               {
-                <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(!_editor.CanAdd(_kind, row))" @onclick="() => _editor.Add(_kind, row, t)">+ @L[TypeName(t)]</button>
+                <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(!_editor.CanAdd(_kind, row))" @onclick="() => _editor.Add(_kind, row, t)">+ @L[TypeName(t, _kind)]</button>
               }
             </div>
           </section>
@@ -153,7 +160,7 @@
             </label>
             <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="LoadPostsAsync" disabled="@Busy">@L["Show today's posts"]</button>
           </div>
-          <TemplatePreview Rows="_editor.Preview(_kind, PostsOf)" Language="@_language" />
+          <TemplatePreview Rows="_editor.Preview(_kind, PostsOf)" Language="@_language" Kind="@_kind" />
         </section>
       }
 
@@ -245,10 +252,15 @@
     await MudTail.ToastAsync(L["Saved as version {0}.", _current.Version], "success");
   });
 
-  private static string KindName(string kind) => kind switch { EditorLists.Home => "Home page", EditorLists.Section => "Section pages", _ => "Tag pages" };
-
-  private static string TypeName(string type) => type switch
+  internal static string KindName(string kind) => kind switch
   {
+    EditorLists.Home => "Home page", EditorLists.Section => "Section pages", EditorLists.Tag => "Tag pages",
+    EditorLists.Author => "Author pages", EditorLists.PostType => "Post type pages", _ => "Posts without a design"
+  };
+
+  private static string TypeName(string type, string kind) => type switch
+  {
+    EditorLists.Main when kind == EditorLists.Post => "The post",
     EditorLists.Main => "Page list", EditorLists.Posts => "Post list", EditorLists.Widgets => "Widgets", _ => "Text"
   };
 
@@ -257,5 +269,8 @@
     EditorLists.Latest => "Latest posts", EditorLists.Term => "A section", EditorLists.Kind => "A post type", _ => "A topic"
   };
 
-  private static string AreaName(string area) => area == "home.after-list" ? "Under the list" : "Sidebar";
+  private static string AreaName(string area) => area switch
+  {
+    "home.after-list" => "Under the list", "post.after-body" => "Under the post", _ => "Sidebar"
+  };
 }
