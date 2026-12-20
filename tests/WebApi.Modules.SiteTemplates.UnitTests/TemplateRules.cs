@@ -32,7 +32,7 @@ public class TemplateRules
 
     [Fact]
     public void Only_the_known_page_kinds() =>
-        Sample.Set("author", [Sample.Main()]).Validate().ShouldHaveSingleItem().ShouldContain("not a page kind");
+        Sample.Set("magazine", [Sample.Main()]).Validate().ShouldHaveSingleItem().ShouldContain("not a page kind");
 
     [Fact]
     public void Exactly_one_main_region()

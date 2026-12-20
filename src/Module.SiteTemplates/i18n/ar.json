@@ -75,5 +75,14 @@
   "No page had a template.": "لم يكن لأي صفحة قالب.",
   "Restored from version {0}.": "استعيد من الإصدار {0}.",
   "Version {0} was saved again as the newest.": "حُفظ الإصدار {0} من جديد بوصفه الأحدث.",
-  "The site leaves this out: every post it would show is already above it.": "لن يعرضه الموقع: كل المنشورات التي كان سيعرضها ظاهرة فوقه."
+  "The site leaves this out: every post it would show is already above it.": "لن يعرضه الموقع: كل المنشورات التي كان سيعرضها ظاهرة فوقه.",
+  "Author pages": "صفحات الكتّاب",
+  "Post type pages": "صفحات أنواع المنشورات",
+  "Posts without a design": "المنشورات بلا تصميم",
+  "The post": "المنشور",
+  "Under the post": "أسفل المنشور",
+  "Widgets under the post": "ودجات أسفل المنشور",
+  "Start with the post and a sidebar": "ابدأ بالمنشور وشريط جانبي",
+  "Start with the post alone": "ابدأ بالمنشور وحده",
+  "For posts without a design of their own. A designed post keeps its design.": "للمنشورات التي ليس لها تصميم خاص. المنشور المصمَّم يبقى على تصميمه."
 }

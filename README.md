@@ -4,7 +4,7 @@ Templates of the public site's home, section and tag pages: rows of regions, eac
 Widgets module's areas. A runtime module of the [ModularBlazor](https://github.com/soft-square-net/ModularBlazor.Platform)
 platform (module id `sitetemplates`, schema `sitetemplates`), generated from the `platform-module-ca` template.
 
-> **Status: phases 1 to 3.** The model, versions, the two APIs and the admin pages. Module.Site draws the templates.
+> **Status: phases 1 to 4.** The model, versions, the two APIs and the admin pages. Module.Site draws the templates.
 
 ## A template
 
@@ -29,6 +29,12 @@ add up to at most 12. Every template has exactly one `main` region.
 | `GET /public/page?kind=&lang=` | anonymous | one kind's template in one language; 404 when it has none |
 
 A save publishes `sitetemplates.changed.v1` `{ "tenant", "version" }` through the outbox.
+
+## Page kinds
+
+`home`, `section`, `tag`, `author`, `kind` (the list page of a post type) and `post` (a post that has no design of its
+own; its `main` region is the article, and a designed post keeps its design). `author` and `kind` pages have no widget
+areas.
 
 ## Admin pages
 
