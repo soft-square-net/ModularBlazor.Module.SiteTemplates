@@ -1,0 +1,12 @@
+@inherits SiteTemplatesPageBase
+@* The tab bar of the module's pages: one link per page, the current one marked. *@
+<nav class="st-tabs" aria-label="@L["Site templates pages"]">
+  @foreach (var (href, title) in Tabs)
+  {
+    <NavLink class="st-tab" href="@href" Match="NavLinkMatch.All" ActiveClass="st-tab--active">@L[title]</NavLink>
+  }
+</nav>
+
+@code {
+  private static readonly (string Href, string Title)[] Tabs = [("sitetemplates", "Editor"), ("sitetemplates/history", "History")];
+}

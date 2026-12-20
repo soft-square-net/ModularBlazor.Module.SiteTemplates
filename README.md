@@ -4,8 +4,7 @@ Templates of the public site's home, section and tag pages: rows of regions, eac
 Widgets module's areas. A runtime module of the [ModularBlazor](https://github.com/soft-square-net/ModularBlazor.Platform)
 platform (module id `sitetemplates`, schema `sitetemplates`), generated from the `platform-module-ca` template.
 
-> **Status: phase 1 (server).** The model, versions and the two APIs. Module.Site does not read the templates yet, and
-> there are no admin pages.
+> **Status: phases 1 to 3.** The model, versions, the two APIs and the admin pages. Module.Site draws the templates.
 
 ## A template
 
@@ -30,6 +29,13 @@ add up to at most 12. Every template has exactly one `main` region.
 | `GET /public/page?kind=&lang=` | anonymous | one kind's template in one language; 404 when it has none |
 
 A save publishes `sitetemplates.changed.v1` `{ "tenant", "version" }` through the outbox.
+
+## Admin pages
+
+`Module.SiteTemplates` adds **Site templates** to the app's menu: rows and blocks as forms for each page kind, with
+suggestions for sections, topics and post types, a preview, and the history with restore. It calls the API through
+`WebApi.Modules.SiteTemplates.Client`, generated from `src/openapi/sitetemplates.json`; after an API change export that
+document again with the platform's `src/WebApi/scripts/Export-ModuleOpenApi.ps1`.
 
 ## Building
 

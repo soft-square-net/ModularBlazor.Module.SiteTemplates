@@ -1,0 +1,47 @@
+/* Module.SiteTemplates: layout around MudTail's components. Colours come from the --mud-palette-* tokens.
+   Right-to-left ready: logical properties only. */
+.st-page { padding-block: 8px 32px; }
+.st-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 16px; border-block-end: 1px solid var(--mud-palette-lines-default); }
+.st-tab { padding: 8px 14px; color: var(--mud-palette-text-secondary); text-decoration: none; border-block-end: 2px solid transparent; }
+.st-tab--active { color: var(--mud-palette-primary); border-block-end-color: var(--mud-palette-primary); }
+.st-header { margin-block-end: 16px; }
+.st-header p { max-inline-size: 80ch; margin: 0 0 4px; }
+.st-muted { color: var(--mud-palette-text-secondary); }
+.st-error { color: var(--mud-palette-error); white-space: pre-line; }
+.st-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 16px; }
+.st-card { padding: 16px; margin-block-end: 16px; border-radius: var(--mud-default-borderradius, 8px); }
+.st-card h2 { margin: 0; }
+.st-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-block-end: 8px; }
+.st-spacer { flex: 1; }
+.st-region { padding: 12px; margin-block-end: 12px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius, 8px); }
+.st-grid { display: grid; gap: 8px 16px; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
+.st-field { display: flex; flex-direction: column; gap: 2px; min-inline-size: 0; }
+.st-field > span { font-size: 0.8rem; color: var(--mud-palette-text-secondary); }
+.st-field .mud-input-slot { inline-size: 100%; min-block-size: 36px; padding-inline: 8px; border: 1px solid var(--mud-palette-lines-inputs, var(--mud-palette-lines-default)); border-radius: 4px; background: var(--mud-palette-surface); color: inherit; font: inherit; }
+.st-field textarea.mud-input-slot { padding-block: 6px; resize: block; }
+.st-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block: 8px; }
+.st-scroll { overflow-x: auto; }
+.st-table { inline-size: 100%; border-collapse: collapse; }
+.st-table th, .st-table td { padding: 6px 8px; text-align: start; border-block-end: 1px solid var(--mud-palette-lines-default); }
+.st-row-actions { white-space: nowrap; }
+.st-preview { container-type: inline-size; }
+.st-preview-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; margin-block-end: 8px; align-items: stretch; }
+.st-preview-cell { padding: 8px; border: 1px dashed var(--mud-palette-lines-default); border-radius: 6px; overflow-wrap: break-word; min-inline-size: 0; }
+.st-preview-cell--main { border-style: solid; border-color: var(--mud-palette-primary); }
+.st-preview-cell p { margin: 4px 0 0; }
+.st-preview-cell ul { margin: 6px 0 0; padding-inline-start: 18px; font-size: 0.85rem; }
+.st-preview-label { font-size: 0.75rem; color: var(--mud-palette-text-secondary); }
+.st-preview-lines i { display: block; block-size: 8px; margin-block-start: 8px; border-radius: 4px; background: var(--mud-palette-lines-default); }
+.st-w1 { grid-column: span 1; }
+.st-w2 { grid-column: span 2; }
+.st-w3 { grid-column: span 3; }
+.st-w4 { grid-column: span 4; }
+.st-w5 { grid-column: span 5; }
+.st-w6 { grid-column: span 6; }
+.st-w7 { grid-column: span 7; }
+.st-w8 { grid-column: span 8; }
+.st-w9 { grid-column: span 9; }
+.st-w10 { grid-column: span 10; }
+.st-w11 { grid-column: span 11; }
+.st-w12 { grid-column: span 12; }
+@container (max-width: 480px) { .st-preview-cell { grid-column: 1 / -1; } }
