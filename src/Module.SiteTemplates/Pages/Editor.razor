@@ -1,0 +1,261 @@
+@page "/sitetemplates"
+@inherits SiteTemplatesPageBase
+@*
+  The templates of the public site's home, section and tag pages: rows of regions as forms, with a preview. Every save is a
+  new version based on the one opened (409 when someone saved since). Reading needs sitetemplates.read, saving
+  sitetemplates.manage.
+*@
+
+<PageHeader Title="@L["Site templates"]" />
+
+<div class="mud-container st-page">
+  <TemplatesTabs />
+  <header class="st-header">
+    <p class="mud-typography mud-typography-body1 st-muted">@L["How the public site lays out its pages. A page without a template keeps the built-in layout."]</p>
+    <p class="mud-typography mud-typography-body2 st-muted">@VersionText</p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 st-error" role="alert">@Error</p>
+  }
+
+  @if (_loaded)
+  {
+    <div class="st-kinds" role="group" aria-label="@L["Page"]">
+      @foreach (var k in EditorLists.Kinds)
+      {
+        <button type="button" class="mud-button-root mud-button-medium @(k == _kind ? "mud-button-filled mud-button-primary" : "mud-button-outlined mud-button-primary")"
+                aria-pressed="@(k == _kind ? "true" : "false")" @onclick="() => Show(k)">
+          @L[KindName(k)] @(_editor.Has(k) ? "●" : "")
+        </button>
+      }
+    </div>
+
+    <datalist id="st-views">@foreach (var v in EditorLists.Views) { <option value="@v"></option> }</datalist>
+    <datalist id="st-term">@foreach (var s in _sections) { <option value="@s.Value">@s.Label</option> }</datalist>
+    <datalist id="st-concept">@foreach (var s in _concepts) { <option value="@s.Value">@s.Label</option> }</datalist>
+    <datalist id="st-kind">@foreach (var s in _postKinds) { <option value="@s.Value">@s.Label</option> }</datalist>
+
+    <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+      @if (!_editor.Has(_kind))
+      {
+        <section class="mud-paper mud-elevation-1 st-card">
+          <p>@L["This page has no template: the site draws its built-in layout."]</p>
+          <div class="st-actions">
+            <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => Start(true)">@L["Start with a list and a sidebar"]</button>
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => Start(false)">@L["Start with the list alone"]</button>
+          </div>
+        </section>
+      }
+      else
+      {
+        var rows = _editor.Pages[_kind];
+        @for (var index = 0; index < rows.Count; index++)
+        {
+          var row = rows[index];
+          var number = index + 1;
+          <section class="mud-paper mud-elevation-1 st-card" @key="row">
+            <div class="st-head">
+              <h2 class="mud-typography mud-typography-h6">@L["Row {0}", number]</h2>
+              <span class="st-spacer"></span>
+              <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" @onclick="() => _editor.MoveRow(_kind, row, -1)" aria-label="@L["Move up"]" title="@L["Move up"]">▲</button>
+              <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" @onclick="() => _editor.MoveRow(_kind, row, 1)" aria-label="@L["Move down"]" title="@L["Move down"]">▼</button>
+              <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _editor.RemoveRow(_kind, row)">@L["Remove row"]</button>
+            </div>
+            @foreach (var region in row.Regions)
+            {
+              var r = region;
+              <div class="st-region" @key="r">
+                <div class="st-head">
+                  <label class="st-field"><span>@L["Block"]</span>
+                    <select class="mud-input-slot" @bind="r.Type" @bind:after="() => Changed(r)">
+                      @foreach (var t in EditorLists.Types) { <option value="@t">@L[TypeName(t)]</option> }
+                    </select>
+                  </label>
+                  <label class="st-field"><span>@L["Width"]</span>
+                    <select class="mud-input-slot" @bind="r.Width">
+                      @for (var w = 1; w <= 12; w++) { <option value="@w">@w / 12</option> }
+                    </select>
+                  </label>
+                  <span class="st-spacer"></span>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" @onclick="() => TemplateEditor.MoveRegion(row, r, -1)" aria-label="@L["Move earlier"]" title="@L["Move earlier"]">▲</button>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" @onclick="() => TemplateEditor.MoveRegion(row, r, 1)" aria-label="@L["Move later"]" title="@L["Move later"]">▼</button>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => row.Regions.Remove(r)">@L["Remove"]</button>
+                </div>
+                <div class="st-grid">
+                  @if (r.Type == EditorLists.Posts)
+                  {
+                    <label class="st-field"><span>@L["Posts from"]</span>
+                      <select class="mud-input-slot" @bind="r.Source" @bind:after="() => r.Value = null">
+                        @foreach (var s in EditorLists.Sources) { <option value="@s">@L[SourceName(s)]</option> }
+                      </select>
+                    </label>
+                    @if (r.Source != EditorLists.Latest)
+                    {
+                      <label class="st-field"><span>@L[SourceName(r.Source)]</span>
+                        <input class="mud-input-slot" dir="auto" maxlength="100" list="st-@r.Source" @bind="r.Value" placeholder="@L["Choose or type"]" />
+                      </label>
+                    }
+                  }
+                  @if (r.IsList)
+                  {
+                    <label class="st-field"><span>@L["View"]</span>
+                      <input class="mud-input-slot" dir="ltr" maxlength="64" list="st-views" @bind="r.Display" placeholder="@L["The site's view"]" />
+                    </label>
+                    <label class="st-field"><span>@(r.Type == EditorLists.Main ? L["Posts per page (1 to 100)"] : L["How many posts (1 to 20)"])</span>
+                      <input type="number" class="mud-input-slot" min="1" max="@(r.Type == EditorLists.Main ? EditorLists.MaxPageSize : EditorLists.MaxPosts)" @bind="r.Limit" />
+                    </label>
+                  }
+                  @if (r.Type == EditorLists.Widgets)
+                  {
+                    <label class="st-field"><span>@L["Widgets area"]</span>
+                      <select class="mud-input-slot" @bind="r.Area">
+                        @foreach (var a in EditorLists.AreasOf(_kind)) { <option value="@a">@L[AreaName(a)]</option> }
+                      </select>
+                    </label>
+                  }
+                  @if (r.HasTitle)
+                  {
+                    <label class="st-field"><span>@L["Title (Arabic)"]</span><input class="mud-input-slot" dir="rtl" maxlength="100" @bind="r.TitleAr" /></label>
+                    <label class="st-field"><span>@L["Title (English)"]</span><input class="mud-input-slot" dir="ltr" maxlength="100" @bind="r.TitleEn" /></label>
+                  }
+                  @if (r.Type == EditorLists.Text)
+                  {
+                    <label class="st-field"><span>@L["Text (Arabic)"]</span><textarea class="mud-input-slot" dir="rtl" rows="3" maxlength="1000" @bind="r.TextAr"></textarea></label>
+                    <label class="st-field"><span>@L["Text (English)"]</span><textarea class="mud-input-slot" dir="ltr" rows="3" maxlength="1000" @bind="r.TextEn"></textarea></label>
+                  }
+                </div>
+              </div>
+            }
+            <div class="st-actions">
+              @foreach (var t in EditorLists.Types)
+              {
+                <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(!_editor.CanAdd(_kind, row))" @onclick="() => _editor.Add(_kind, row, t)">+ @L[TypeName(t)]</button>
+              }
+            </div>
+          </section>
+        }
+        <div class="st-actions">
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(rows.Count >= EditorLists.MaxRows)" @onclick="() => _editor.AddRow(_kind)">@L["Add row"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="() => _editor.RemoveTemplate(_kind)">@L["Remove this template"]</button>
+        </div>
+
+        <section class="mud-paper mud-elevation-1 st-card">
+          <div class="st-head">
+            <h2 class="mud-typography mud-typography-h6">@L["Preview"]</h2>
+            <span class="st-spacer"></span>
+            <label class="st-field"><span>@L["Language"]</span>
+              <select class="mud-input-slot" @bind="_language" @bind:after="() => _posts.Clear()">
+                <option value="ar">العربية</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="LoadPostsAsync" disabled="@Busy">@L["Show today's posts"]</button>
+          </div>
+          <TemplatePreview Rows="_editor.Preview(_kind, PostsOf)" Language="@_language" />
+        </section>
+      }
+
+      <section class="mud-paper mud-elevation-1 st-card">
+        <label class="st-field"><span>@L["What changed (optional)"]</span><input class="mud-input-slot" dir="auto" maxlength="500" @bind="_comment" /></label>
+        <div class="st-actions">
+          <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Reload"]</button>
+        </div>
+      </section>
+    </form>
+  }
+</div>
+
+@code {
+  private readonly TemplateEditor _editor = new();
+  private readonly Dictionary<(string Source, string? Value), IReadOnlyList<PreviewPost>?> _posts = [];
+  private IReadOnlyList<Suggestion> _sections = [], _concepts = [], _postKinds = [];
+  private TemplatesDto? _current;
+  private bool _loaded;
+  private string _kind = EditorLists.Home;
+  private string _language = "ar";
+  private string? _comment;
+
+  private Lookups Sources => new(HttpClients.CreateClient(HttpClientNames.WebApi));
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    _language = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? "ar" : "en";
+    await ReloadAsync();
+    if (!_loaded) return;
+    var lookups = Sources;
+    var sections = lookups.SectionsAsync();
+    var concepts = lookups.ConceptsAsync();
+    var kinds = lookups.KindsAsync();
+    (_sections, _concepts, _postKinds) = (await sections, await concepts, await kinds);
+    StateHasChanged();
+  }
+
+  private string VersionText => _current is null ? "" : _current.Version == 0
+    ? L["Never saved."]
+    : L["Version {0}, saved by {1} on {2}.", _current.Version, Who(_current.UpdatedBy), When(_current.UpdatedAt)];
+
+  private void Show(string kind)
+  {
+    _kind = kind;
+    Error = null;
+  }
+
+  private void Start(bool sidebar) => _editor.Start(_kind, sidebar);
+
+  /// <summary>A block that changed its kind gets what the new one needs.</summary>
+  private void Changed(RegionModel region)
+  {
+    if (region.Type == EditorLists.Widgets) region.Area ??= EditorLists.AreasOf(_kind)[0];
+    region.Limit = region.Type == EditorLists.Posts ? 6 : null;
+  }
+
+  // The main list of a section or tag page follows that page's subject, which the preview does not have: it shows the latest.
+  private (string, string?) KeyOf(RegionModel region) =>
+    region.Type == EditorLists.Main || region.Source == EditorLists.Latest ? (EditorLists.Latest, null) : (region.Source, region.Value);
+
+  private IReadOnlyList<PreviewPost>? PostsOf(RegionModel region) => _posts.GetValueOrDefault(KeyOf(region));
+
+  private Task LoadPostsAsync() => RunAsync(async () =>
+  {
+    _posts.Clear();
+    var lookups = Sources;
+    foreach (var region in _editor.Pages[_kind].SelectMany(r => r.Regions).Where(r => r.IsList))
+    {
+      var (source, value) = KeyOf(region);
+      if (!_posts.ContainsKey((source, value))) _posts[(source, value)] = await lookups.PostsAsync(_language, source, value);
+    }
+  });
+
+  private Task ReloadAsync() => RunAsync(async () =>
+  {
+    _current = await Api.GetAsync();
+    _editor.Load(_current);
+    _loaded = true;
+  });
+
+  private async Task SaveAsync() => await RunAsync(async () =>
+  {
+    _current = await Api.SaveAsync(_editor.ToSave(_comment));
+    _editor.Load(_current);
+    _comment = null;
+    await MudTail.ToastAsync(L["Saved as version {0}.", _current.Version], "success");
+  });
+
+  private static string KindName(string kind) => kind switch { EditorLists.Home => "Home page", EditorLists.Section => "Section pages", _ => "Tag pages" };
+
+  private static string TypeName(string type) => type switch
+  {
+    EditorLists.Main => "Page list", EditorLists.Posts => "Post list", EditorLists.Widgets => "Widgets", _ => "Text"
+  };
+
+  private static string SourceName(string source) => source switch
+  {
+    EditorLists.Latest => "Latest posts", EditorLists.Term => "A section", EditorLists.Kind => "A post type", _ => "A topic"
+  };
+
+  private static string AreaName(string area) => area == "home.after-list" ? "Under the list" : "Sidebar";
+}

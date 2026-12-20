@@ -4,6 +4,8 @@
        platform's IAccessScopes / IGrantStore). No database, no host. -->
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Module.SiteTemplates\Module.SiteTemplates.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.SiteTemplates.Client\WebApi.Modules.SiteTemplates.Client.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.SiteTemplates.Core\WebApi.Modules.SiteTemplates.Core.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.SiteTemplates.UseCases\WebApi.Modules.SiteTemplates.UseCases.csproj" />
   </ItemGroup>

@@ -1,0 +1,60 @@
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizerFactory Texts
+@* A sketch of a page laid out by a template: the rows and their widths, mirrored for Arabic, stacked when narrow. *@
+<div class="st-preview" dir="@(Language == "ar" ? "rtl" : "ltr")" lang="@Language">
+  @foreach (var row in Rows)
+  {
+    <div class="st-preview-row">
+      @foreach (var (region, posts, hidden) in row)
+      {
+        var title = Language == "ar" ? region.TitleAr : region.TitleEn;
+        <div class="st-preview-cell st-w@(region.Width) @(region.Type == EditorLists.Main ? "st-preview-cell--main" : "")">
+          <div class="st-preview-label">@L[Label(region)]</div>
+          @if (region.HasTitle && !string.IsNullOrWhiteSpace(title))
+          {
+            <strong>@title</strong>
+          }
+          @if (region.Type == EditorLists.Text)
+          {
+            <p>@(Language == "ar" ? region.TextAr : region.TextEn)</p>
+          }
+          @if (hidden)
+          {
+            <p class="st-muted">@L["The site leaves this out: every post it would show is already above it."]</p>
+          }
+          else if (region.IsList)
+          {
+            @if (posts.Count > 0)
+            {
+              <ul>
+                @foreach (var post in posts)
+                {
+                  <li dir="auto">@post.Title</li>
+                }
+              </ul>
+            }
+            else
+            {
+              <div class="st-preview-lines" aria-hidden="true"><i></i><i></i><i></i></div>
+            }
+          }
+        </div>
+      }
+    </div>
+  }
+</div>
+
+@code {
+  [Parameter, EditorRequired] public IReadOnlyList<IReadOnlyList<PreviewCell>> Rows { get; set; } = [];
+  [Parameter] public string Language { get; set; } = "ar";
+
+  private IStringLocalizer? _l;
+  private IStringLocalizer L => _l ??= Texts.Create(GetType());
+
+  private static string Label(RegionModel region) => region.Type switch
+  {
+    EditorLists.Main => "Page list", EditorLists.Posts => "Post list",
+    EditorLists.Widgets => region.Area == "home.after-list" ? "Widgets under the list" : "Widgets sidebar",
+    _ => "Text"
+  };
+}
