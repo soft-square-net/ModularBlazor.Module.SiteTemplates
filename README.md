@@ -8,15 +8,27 @@ platform (module id `sitetemplates`, schema `sitetemplates`), generated from the
 
 ## A template
 
-One per page kind (`home`, `section`, `tag`), at most 12 rows and 12 regions. A row has 1 to 3 regions whose widths
+One per page kind (`home`, `section`, `tag`), at most 12 rows and 12 regions. A row has 1 to 4 regions whose widths
 add up to at most 12. Every template has exactly one `main` region.
 
 | Type | Takes | Shows |
 | --- | --- | --- |
-| `main` | `display`, `limit` (1 to 100) | the page's own list, with paging |
-| `posts` | `source`, `display`, `limit` (1 to 20), `title` | a fixed list: `latest`, a `term`, a post `kind` or a `concept` |
+| `main` | `display`, `block`, `limit` (1 to 100) | the page's own list, with paging |
+| `posts` | `source`, `display`, `block`, `limit` (1 to 20), `title` | a fixed list: `latest`, a `term`, a post `kind` or a `concept` |
 | `widgets` | `area` | one Widgets area of that page kind |
 | `text` | `title`, `text` | a heading and plain text, per language |
+
+`block` is how the site lays the posts out; without it a list shows each post in its `display`:
+
+| Block | Shows |
+| --- | --- |
+| `lead` | one large story: picture, headline, summary |
+| `list` | headlines with summaries, one under the other |
+| `digest` | a story with its picture, then headlines |
+| `cards` | a grid of equal picture cards |
+| `feature` | a wide picture beside its story and further headlines |
+| `carousel` | cards in one line that scrolls sideways |
+| `reel` | the same on a dark band across the page |
 
 ## API (under `/api/sitetemplates`)
 

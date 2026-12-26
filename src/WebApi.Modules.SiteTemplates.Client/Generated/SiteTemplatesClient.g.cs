@@ -759,6 +759,9 @@ namespace soft.square.net.WebApi.Modules.SiteTemplates.Client
         [System.Text.Json.Serialization.JsonPropertyName("display")]
         public string? Display { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("block")]
+        public string? Block { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("limit")]
         public int? Limit { get; set; } = default!;
 
@@ -845,6 +848,9 @@ namespace soft.square.net.WebApi.Modules.SiteTemplates.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("display")]
         public string? Display { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("block")]
+        public string? Block { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("limit")]
         public int? Limit { get; set; } = default!;

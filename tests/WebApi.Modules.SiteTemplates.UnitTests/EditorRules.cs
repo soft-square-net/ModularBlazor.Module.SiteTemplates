@@ -15,6 +15,8 @@ public class EditorRules
         EditorLists.Kinds.ShouldBe(PageKinds.All);
         EditorLists.Types.ShouldBe(RegionTypes.All);
         EditorLists.Sources.ShouldBe(SourceKinds.All);
+        EditorLists.Blocks.ShouldBe(ListBlocks.All);
+        EditorLists.MaxRegionsPerRow.ShouldBe(SiteTemplateSet.MaxRegionsPerRow);
         foreach (var kind in PageKinds.All)
             EditorLists.AreasOf(kind).ShouldBe(PageKinds.WidgetAreasOf(kind), ignoreOrder: true);
     }
@@ -33,6 +35,7 @@ public class EditorRules
         editor.Add(kind, editor.AddRow(kind), EditorLists.Posts);
         var row = editor.AddRow(kind);
         editor.Add(kind, row, EditorLists.Text).TextAr = "نص";
+        editor.Add(kind, row, EditorLists.Posts);
         editor.Add(kind, row, EditorLists.Posts);
         editor.Add(kind, row, EditorLists.Posts);
         editor.AddRow(kind); // an empty row is not sent
@@ -89,5 +92,21 @@ public class EditorRules
         editor.MoveRow("home", editor.Pages["home"][0], 1); // the page list takes the one post first
         var nothingLeft = editor.Preview("home", _ => [posts[0]]);
         nothingLeft[1].Single().Hidden.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_layout_is_kept_for_a_list_and_checked()
+    {
+        var editor = new TemplateEditor();
+        editor.Start("home", sidebar: false);
+        var region = editor.Add("home", editor.AddRow("home"), EditorLists.Posts);
+        region.Block = "lead";
+        editor.ToSave(null).Templates!["home"].Rows!.ElementAt(1).Regions!.Single().Block.ShouldBe("lead");
+        region.Block = "";
+        editor.ToSave(null).Templates!["home"].Rows!.ElementAt(1).Regions!.Single().Block.ShouldBeNull();
+
+        SiteTemplatesJson.Read("""{"templates":{"home":{"rows":[{"regions":[{"id":"main-1","type":"main","block":"cards","width":8},{"id":"t","type":"text","width":4,"block":"lead","text":{"en":"Hi"}}]},{"regions":[{"id":"p","type":"posts","block":"wall","source":{"kind":"latest"}}]}]}}}""")
+            .Validate().ShouldBe(["home: region 't': only a list takes a layout.",
+                "home: region 'p': the layout is one of lead, list, digest, cards, feature, carousel, reel."]);
     }
 }

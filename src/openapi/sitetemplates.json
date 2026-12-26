@@ -225,6 +225,7 @@
           "type",
           "width",
           "display",
+          "block",
           "limit",
           "source",
           "area",
@@ -244,6 +245,12 @@
             "format": "int32"
           },
           "display": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "block": {
             "type": [
               "null",
               "string"
@@ -337,6 +344,12 @@
             "format": "int32"
           },
           "display": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "block": {
             "type": [
               "null",
               "string"
