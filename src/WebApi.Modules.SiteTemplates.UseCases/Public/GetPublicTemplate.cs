@@ -7,7 +7,7 @@ namespace soft.square.net.WebApi.Modules.SiteTemplates.UseCases.Public;
 public sealed record GetPublicTemplateQuery(string? Kind, string? Language) : IQuery<Result<PublicTemplate>>;
 
 /// <summary>A region with its heading and text picked for the asked language.</summary>
-public sealed record PublicRegion(string Id, string Type, int Width, string? Display, int? Limit, RegionSource? Source, string? Area,
+public sealed record PublicRegion(string Id, string Type, int Width, string? Display, string? Block, int? Limit, RegionSource? Source, string? Area,
     string? Title, string? Text);
 
 public sealed record PublicRow(IReadOnlyList<PublicRegion> Regions);
@@ -36,7 +36,7 @@ public sealed class GetPublicTemplateHandler(TemplatesReader reader) : IQueryHan
                 var text = In(region.Text, language);
                 // A text region with nothing to say in this language is left out.
                 if (region.Type == RegionTypes.Text && text is null) continue;
-                regions.Add(new(region.Id, region.Type, region.Width, region.Display, region.Limit, region.Source, region.Area,
+                regions.Add(new(region.Id, region.Type, region.Width, region.Display, region.Block, region.Limit, region.Source, region.Area,
                     In(region.Title, language), text));
             }
             if (regions.Count > 0) rows.Add(new(regions));

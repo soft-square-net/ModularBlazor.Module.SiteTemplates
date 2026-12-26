@@ -47,8 +47,8 @@ public class TemplateRules
     {
         Sample.Set("home").Validate().ShouldHaveSingleItem().ShouldContain("needs rows");
         Sample.Set("home", [Sample.Main(8), Sample.Latest("a", 8)]).Validate().ShouldHaveSingleItem().ShouldContain("add up to");
-        Sample.Set("home", [Sample.Main(3), Sample.Latest("a", 3), Sample.Latest("b", 3), Sample.Latest("c", 3)]).Validate()
-            .ShouldHaveSingleItem().ShouldContain("at most 3 regions");
+        Sample.Set("home", [Sample.Main(3), Sample.Latest("a", 3), Sample.Latest("b", 2), Sample.Latest("c", 2), Sample.Latest("d", 2)]).Validate()
+            .ShouldHaveSingleItem().ShouldContain("at most 4 regions");
         var many = Enumerable.Range(1, 12).Select(i => new[] { Sample.Latest($"l{i}") }).Prepend([Sample.Main()]).ToArray();
         var problems = Sample.Set("home", many).Validate();
         problems.ShouldContain(p => p.Contains("at most 12 rows"));

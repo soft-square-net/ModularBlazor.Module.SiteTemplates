@@ -107,9 +107,19 @@
                   }
                   @if (r.IsList && !(_kind == EditorLists.Post && r.Type == EditorLists.Main))
                   {
-                    <label class="st-field"><span>@L["View"]</span>
-                      <input class="mud-input-slot" dir="ltr" maxlength="64" list="st-views" @bind="r.Display" placeholder="@L["The site's view"]" />
+                    <label class="st-field"><span>@L["Layout"]</span>
+                      <select class="mud-input-slot" @bind="r.Block">
+                        <option value="">@L["Plain list"]</option>
+                        @foreach (var b in EditorLists.Blocks) { <option value="@b">@L[BlockName(b)]</option> }
+                      </select>
                     </label>
+                    @* A layout draws the posts itself: only a plain list uses a view. *@
+                    @if (string.IsNullOrEmpty(r.Block))
+                    {
+                      <label class="st-field"><span>@L["View"]</span>
+                        <input class="mud-input-slot" dir="ltr" maxlength="64" list="st-views" @bind="r.Display" placeholder="@L["The site's view"]" />
+                      </label>
+                    }
                     <label class="st-field"><span>@(r.Type == EditorLists.Main ? L["Posts per page (1 to 100)"] : L["How many posts (1 to 20)"])</span>
                       <input type="number" class="mud-input-slot" min="1" max="@(r.Type == EditorLists.Main ? EditorLists.MaxPageSize : EditorLists.MaxPosts)" @bind="r.Limit" />
                     </label>
@@ -262,6 +272,12 @@
   {
     EditorLists.Main when kind == EditorLists.Post => "The post",
     EditorLists.Main => "Page list", EditorLists.Posts => "Post list", EditorLists.Widgets => "Widgets", _ => "Text"
+  };
+
+  internal static string BlockName(string block) => block switch
+  {
+    "lead" => "Lead story", "list" => "Headlines", "digest" => "Story and headlines", "cards" => "Picture cards",
+    "feature" => "Wide story", "carousel" => "Sideways strip", _ => "Dark strip"
   };
 
   private static string SourceName(string source) => source switch

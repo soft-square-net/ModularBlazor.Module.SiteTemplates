@@ -47,6 +47,33 @@ public static class SourceKinds
     public static IReadOnlyList<string> All { get; } = [Latest, Term, Kind, Concept];
 }
 
+/// <summary>How a list's posts are laid out. Module.Site draws these itself, from each post's title, summary, picture and date.</summary>
+public static class ListBlocks
+{
+    /// <summary>One large story: picture, headline and summary.</summary>
+    public const string Lead = "lead";
+
+    /// <summary>Headlines with their summaries, one under the other.</summary>
+    public const string List = "list";
+
+    /// <summary>A story with its picture, then headlines.</summary>
+    public const string Digest = "digest";
+
+    /// <summary>A grid of equal picture cards.</summary>
+    public const string Cards = "cards";
+
+    /// <summary>A wide picture beside its story and further headlines.</summary>
+    public const string Feature = "feature";
+
+    /// <summary>Cards in one line that scrolls sideways.</summary>
+    public const string Carousel = "carousel";
+
+    /// <summary>The same on a dark band across the page.</summary>
+    public const string Reel = "reel";
+
+    public static IReadOnlyList<string> All { get; } = [Lead, List, Digest, Cards, Feature, Carousel, Reel];
+}
+
 /// <summary>Where a <c>posts</c> region takes its posts: all of them, a section term, a post kind or a concept.</summary>
 public sealed record RegionSource
 {
@@ -67,6 +94,9 @@ public sealed record Region
 
     /// <summary><c>main</c>, <c>posts</c>: the list view (null: the site's own).</summary>
     public string? Display { get; init; }
+
+    /// <summary><c>main</c>, <c>posts</c>: one of <see cref="ListBlocks"/>; null: a plain list of the view.</summary>
+    public string? Block { get; init; }
 
     /// <summary><c>main</c>: items per page. <c>posts</c>: how many posts.</summary>
     public int? Limit { get; init; }
@@ -101,7 +131,7 @@ public sealed record PageTemplate
 public sealed partial record SiteTemplateSet
 {
     public const int MaxRows = 12;
-    public const int MaxRegionsPerRow = 3;
+    public const int MaxRegionsPerRow = 4;
     public const int MaxRegionsPerTemplate = 12;
     public const int RowWidth = 12;
     public const int MaxPosts = 20;
@@ -174,8 +204,13 @@ public sealed partial record SiteTemplateSet
         if (region.Display is { } display && (!list || display.Length > DisplayMaxLength || !KeyPattern().IsMatch(display)))
             add($"{name}: only a list takes a view, a key of lowercase words joined by '-'.");
 
+        if (region.Block is { } block && (!list || !ListBlocks.All.Contains(block)))
+            add(list ? $"{name}: the layout is one of {string.Join(", ", ListBlocks.All)}." : $"{name}: only a list takes a layout.");
+
         if (kind == PageKinds.Post && region.Type == RegionTypes.Main && (region.Display is not null || region.Limit is not null))
             add($"{name}: the article takes no view or number of posts.");
+        if (kind == PageKinds.Post && region.Type == RegionTypes.Main && region.Block is not null)
+            add($"{name}: the article takes no layout.");
 
         var max = region.Type == RegionTypes.Main ? MaxPageSize : MaxPosts;
         if (region.Limit is { } limit && (!list || limit < 1 || limit > max))

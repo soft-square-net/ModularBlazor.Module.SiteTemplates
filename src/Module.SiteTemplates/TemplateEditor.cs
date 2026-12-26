@@ -12,7 +12,8 @@ public static class EditorLists
     public static readonly IReadOnlyList<string> Types = [Main, Posts, Widgets, Text];
     public static readonly IReadOnlyList<string> Sources = [Latest, Term, Kind, Concept];
     public static readonly IReadOnlyList<string> Views = ["card", "teaser", "list-item"];
-    public const int MaxRows = 12, MaxRegionsPerRow = 3, MaxRegions = 12, MaxPosts = 20, MaxPageSize = 100;
+    public static readonly IReadOnlyList<string> Blocks = ["lead", "list", "digest", "cards", "feature", "carousel", "reel"];
+    public const int MaxRows = 12, MaxRegionsPerRow = 4, MaxRegions = 12, MaxPosts = 20, MaxPageSize = 100;
 
     public static IReadOnlyList<string> AreasOf(string kind) => kind switch
     {
@@ -35,6 +36,8 @@ public sealed class RegionModel
     public string Type { get; set; } = EditorLists.Posts;
     public int Width { get; set; } = 12;
     public string? Display { get; set; }
+    /// <summary>One of <see cref="EditorLists.Blocks"/>; null or empty: a plain list of the view.</summary>
+    public string? Block { get; set; }
     public int? Limit { get; set; }
     public string Source { get; set; } = EditorLists.Latest;
     public string? Value { get; set; }
@@ -219,7 +222,7 @@ public sealed class TemplateEditor
         IDictionary<string, string> text = r.Text ?? new Dictionary<string, string>();
         return new RegionModel
         {
-            Id = r.Id ?? "", Type = r.Type ?? EditorLists.Posts, Width = r.Width ?? 12, Display = r.Display, Limit = r.Limit,
+            Id = r.Id ?? "", Type = r.Type ?? EditorLists.Posts, Width = r.Width ?? 12, Display = r.Display, Block = r.Block, Limit = r.Limit,
             Source = r.Source?.Kind ?? EditorLists.Latest, Value = r.Source?.Value, Area = r.Area,
             TitleAr = title.TryGetValue("ar", out var a) ? a : null, TitleEn = title.TryGetValue("en", out var e) ? e : null,
             TextAr = text.TryGetValue("ar", out var ta) ? ta : null, TextEn = text.TryGetValue("en", out var te) ? te : null,
@@ -235,6 +238,7 @@ public sealed class TemplateEditor
         if (r.IsList && !(kind == EditorLists.Post && r.Type == EditorLists.Main))
         {
             region.Display = Clean(r.Display);
+            region.Block = Clean(r.Block);
             region.Limit = r.Limit;
         }
         if (r.Type == EditorLists.Posts)

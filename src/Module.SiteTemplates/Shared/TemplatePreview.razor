@@ -9,7 +9,7 @@
       {
         var title = Language == "ar" ? region.TitleAr : region.TitleEn;
         <div class="st-preview-cell st-w@(region.Width) @(region.Type == EditorLists.Main ? "st-preview-cell--main" : "")">
-          <div class="st-preview-label">@L[Label(region)]</div>
+          <div class="st-preview-label">@L[Label(region)]@if (region.IsList && !string.IsNullOrEmpty(region.Block)) {<text> · @L[Pages.Editor.BlockName(region.Block)]</text>}</div>
           @if (region.HasTitle && !string.IsNullOrWhiteSpace(title))
           {
             <strong>@title</strong>
