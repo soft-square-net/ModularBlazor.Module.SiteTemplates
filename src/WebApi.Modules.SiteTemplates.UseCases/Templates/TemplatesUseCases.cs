@@ -7,9 +7,10 @@ namespace soft.square.net.WebApi.Modules.SiteTemplates.UseCases.Templates;
 
 /// <summary>A version of the templates as the API shows it. <see cref="Version"/> 0: never saved, no templates.</summary>
 public sealed record TemplatesDto(int Version, IReadOnlyDictionary<string, PageTemplate> Templates, DateTimeOffset? UpdatedAt, string? UpdatedBy,
-    SiteMenu? Menu = null)
+    SiteMenu? Menu = null, IReadOnlyDictionary<string, PageTemplate>? Sections = null)
 {
-    public static TemplatesDto Of(int version, SiteTemplateSet set, DateTimeOffset? at, string? by) => new(version, set.Templates, at, by, set.Menu);
+    public static TemplatesDto Of(int version, SiteTemplateSet set, DateTimeOffset? at, string? by) => 
+        new(version, set.Templates, at, by, set.Menu, set.Sections);
 }
 
 public sealed record TemplatesVersionSummary(int Version, string SavedBy, DateTimeOffset SavedAt, string? Comment);
@@ -44,8 +45,9 @@ public sealed record GetTemplatesVersionQuery(int Version) : IQuery<Result<Templ
 /// <summary>
 /// Save the templates as their next version; the main menu stays as it is (<see cref="SaveMenuCommand"/>). <paramref name="BasedOn"/> is the version the editor opened (0 before the
 /// first save); when someone saved since, it is refused (409) so it cannot undo their change.
+/// <paramref name="KeepSections"/>: the sections' own templates stay too (a client from before them does not send any).
 /// </summary>
-public sealed record SaveTemplatesCommand(int BasedOn, SiteTemplateSet Templates, string? Comment) : ICommand<Result<TemplatesDto>>;
+public sealed record SaveTemplatesCommand(int BasedOn, SiteTemplateSet Templates, string? Comment, bool KeepSections = false) : ICommand<Result<TemplatesDto>>;
 
 /// <summary>Save an earlier version again, as the newest one (the history only grows).</summary>
 public sealed record RestoreTemplatesVersionCommand(int Version) : ICommand<Result<TemplatesDto>>;
@@ -76,14 +78,15 @@ public sealed class SaveTemplatesHandler(IRepository<TemplatesDocument> document
     public async ValueTask<Result<TemplatesDto>> Handle(SaveTemplatesCommand command, CancellationToken ct)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<TemplatesDto>.Unauthorized("Sign in first.");
-        if (command.Templates?.Templates is null) return Result<TemplatesDto>.Invalid(new ValidationError("Send the templates."));
+        if (command.Templates is not { Templates: not null, Sections: not null }) return Result<TemplatesDto>.Invalid(new ValidationError("Send the templates."));
         var problems = command.Templates.Validate();
         if (problems.Count > 0) return Result<TemplatesDto>.Invalid([.. problems.Select(p => new ValidationError(p))]);
         if (command.Comment is { Length: > TemplatesDocument.CommentMaxLength })
             return Result<TemplatesDto>.Invalid(new ValidationError($"The comment is at most {TemplatesDocument.CommentMaxLength} characters."));
 
         var document = await documents.FirstOrDefaultAsync(new TrackedTemplatesSpec(), ct);
-        var templates = command.Templates with { Menu = document?.Read().Menu };
+        var saved = document?.Read() ?? new SiteTemplateSet();
+        var templates = command.Templates with { Menu = saved.Menu, Sections = command.KeepSections ? saved.Sections : command.Templates.Sections };
         return await SaveAsync(documents, events, tenant, document, command.BasedOn, templates, me, clock.GetUtcNow(), command.Comment, ct);
     }
 
@@ -126,7 +129,7 @@ public sealed class RestoreTemplatesVersionHandler(IRepository<TemplatesDocument
         if (await history.GetAsync(command.Version, ct) is not { } old) return missing;
         if (await documents.FirstOrDefaultAsync(new TrackedTemplatesSpec(), ct) is not { } document) return missing;
 
-        var templates = new SiteTemplateSet { Templates = old.Templates, Menu = old.Menu };
+        var templates = new SiteTemplateSet { Templates = old.Templates, Menu = old.Menu, Sections = old.Sections ?? new Dictionary<string, PageTemplate>() };
         var problems = templates.Validate(); // an old version is checked against today's rules
         if (problems.Count > 0) return Result<TemplatesDto>.Invalid([.. problems.Select(p => new ValidationError(p))]);
         return await SaveTemplatesHandler.SaveAsync(documents, events, tenant, document, document.Version, templates, me, clock.GetUtcNow(),

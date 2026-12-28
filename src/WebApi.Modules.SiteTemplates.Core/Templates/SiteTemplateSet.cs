@@ -140,6 +140,7 @@ public sealed record PageTemplate
 /// </summary>
 public sealed partial record SiteTemplateSet
 {
+    public const int MaxSections = 40;
     public const int MaxRows = 12;
     public const int MaxRegionsPerRow = 4;
     public const int MaxRegionsPerTemplate = 12;
@@ -154,6 +155,12 @@ public sealed partial record SiteTemplateSet
     public const int TextMaxLength = 1000;
 
     public IReadOnlyDictionary<string, PageTemplate> Templates { get; init; } = new Dictionary<string, PageTemplate>();
+
+    /// <summary>
+    /// The sections with a template of their own, by the term's slug; every other section has the
+    /// <see cref="PageKinds.Section"/> template of <see cref="Templates"/>, the default.
+    /// </summary>
+    public IReadOnlyDictionary<string, PageTemplate> Sections { get; init; } = new Dictionary<string, PageTemplate>();
 
     /// <summary>The main menu; null: none was made, the site shows its home page's sections.</summary>
     public SiteMenu? Menu { get; init; }
@@ -173,7 +180,13 @@ public sealed partial record SiteTemplateSet
             if (!PageKinds.All.Contains(kind))
                 problems.Add($"'{kind}' is not a page kind ({string.Join(", ", PageKinds.All)}).");
             else
-                Check(problems, kind, template);
+                Check(problems, kind, kind, template);
+        }
+        if (Sections.Count > MaxSections) problems.Add($"at most {MaxSections} sections have a template of their own.");
+        foreach (var (term, template) in Sections)
+        {
+            if (!IsAddressPart(term)) problems.Add($"name the section of a template, at most {SourceMaxLength} characters.");
+            else Check(problems, $"{PageKinds.Section} '{term}'", PageKinds.Section, template);
         }
         if (Menu is not null) CheckMenu(problems, Menu);
         return problems;
@@ -207,9 +220,9 @@ public sealed partial record SiteTemplateSet
         }
     }
 
-    private static void Check(List<string> problems, string kind, PageTemplate? template)
+    private static void Check(List<string> problems, string page, string kind, PageTemplate? template)
     {
-        void Add(string message) => problems.Add($"{kind}: {message}");
+        void Add(string message) => problems.Add($"{page}: {message}");
 
         if (template?.Rows is not { Count: > 0 } rows) { Add("a template needs rows."); return; }
         if (rows.Count > MaxRows) Add($"at most {MaxRows} rows.");

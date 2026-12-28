@@ -510,6 +510,18 @@
             "items": {
               "$ref": "#/components/schemas/PublicRow"
             }
+          },
+          "sections": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PublicRow"
+              }
+            }
           }
         }
       },
@@ -658,6 +670,15 @@
                 "$ref": "#/components/schemas/SiteMenu"
               }
             ]
+          },
+          "sections": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PageTemplate"
+            }
           }
         }
       },
@@ -686,6 +707,15 @@
               "null",
               "string"
             ]
+          },
+          "sections": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PageTemplate"
+            }
           }
         }
       },

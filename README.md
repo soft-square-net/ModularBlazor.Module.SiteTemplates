@@ -42,7 +42,7 @@ one template can open every section with that section's own lead story. The main
 | `GET /templates/history`, `/history/{version}` | `sitetemplates.manage` | who changed them, and one version |
 | `POST /templates/restore/{version}` | `sitetemplates.manage` | save an earlier version again |
 | `PUT /menu` | `sitetemplates.manage` | save the main menu as the next version; `menu: null` removes it |
-| `GET /public/page?kind=&lang=` | anonymous | one kind's template in one language; 404 when it has none |
+| `GET /public/page?kind=&lang=` | anonymous | one kind's template in one language, and for `section` the sections' own templates in `sections`; 404 when it has none |
 | `GET /public/menu?lang=` | anonymous | the main menu in one language; 404 when none was made |
 
 A save publishes `sitetemplates.changed.v1` `{ "tenant", "version" }` through the outbox.
@@ -52,6 +52,13 @@ A save publishes `sitetemplates.changed.v1` `{ "tenant", "version" }` through th
 `home`, `section`, `tag`, `author`, `kind` (the list page of a post type) and `post` (a post that has no design of its
 own; its `main` region is the article, and a designed post keeps its design). `author` and `kind` pages have no widget
 areas.
+
+## A section's own template
+
+The `section` template is the default of every section page. A section can have a template of its own instead: `sections`, by
+the section term's slug, at most 40, with the rules of a `section` template. A section without one uses the default; a
+sub-section does not take its section's. They are part of the same version as the rest: a `PUT` without `sections` keeps
+them, one with an empty `sections` removes them all. A template whose section is renamed or gone is kept and not used.
 
 ## The main menu
 
@@ -63,7 +70,8 @@ menu Module.Site shows the sections of its home page; a menu without sections sh
 
 `Module.SiteTemplates` adds **Site templates** to the app's menu: rows and blocks as forms for each page kind, with
 suggestions for sections, topics and post types, a preview, and the history with restore. The preview of the section, tag,
-author and post type pages is for one section, tag, author or type, chosen above it, and picks the posts as the site does. **Main menu** lists the site's
+author and post type pages is for one section, tag, author or type, chosen above it, and picks the posts as the site does. Under section
+pages, "Template for" opens the default template or one section's own, which starts as a copy of the default. **Main menu** lists the site's
 sections as a tree: tick the ones to show, name and order them. In Arabic, sections go by the names Module.Content's
 categories give them (`nameAr`), and a newly ticked section starts with them. The module calls the API through
 `WebApi.Modules.SiteTemplates.Client`, generated from `src/openapi/sitetemplates.json`; after an API change export that

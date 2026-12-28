@@ -6,7 +6,7 @@ namespace soft.square.net.WebApi.Modules.SiteTemplates.UnitTests;
 public class EditorRules
 {
     private static SiteTemplateSet Server(TemplateEditor editor) => SiteTemplatesJson.Read(
-        System.Text.Json.JsonSerializer.Serialize(new { templates = editor.ToSave(null).Templates },
+        System.Text.Json.JsonSerializer.Serialize(new { templates = editor.ToSave(null).Templates, sections = editor.ToSave(null).Sections },
             new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
 
     [Fact]
@@ -16,6 +16,7 @@ public class EditorRules
         EditorLists.Types.ShouldBe(RegionTypes.All);
         EditorLists.Sources.ShouldBe(SourceKinds.All);
         EditorLists.Blocks.ShouldBe(ListBlocks.All);
+        EditorLists.MaxSections.ShouldBe(SiteTemplateSet.MaxSections);
         EditorLists.MaxRegionsPerRow.ShouldBe(SiteTemplateSet.MaxRegionsPerRow);
         foreach (var kind in PageKinds.All)
         {
@@ -46,6 +47,47 @@ public class EditorRules
         row.Regions.Sum(r => r.Width).ShouldBe(12);
         editor.CanAdd(kind, row).ShouldBeFalse();
         Server(editor).Validate().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_sections_own_template_starts_as_a_copy_of_the_default_and_goes_its_own_way()
+    {
+        var editor = new TemplateEditor();
+        editor.Start(EditorLists.Section, sidebar: true);
+        editor.Pages[EditorLists.Section][0].Regions[0].Block = "cards";
+        editor.Customize("sport");
+        var sport = EditorLists.PageOf("sport");
+
+        editor.Pages[sport][0].Regions[0].Block.ShouldBe("cards");
+        editor.Pages[sport][0].Regions[1].Area.ShouldBe("section.sidebar");
+        editor.Pages[sport][0].Regions[0].Block = "list";
+        editor.Add(sport, editor.AddRow(sport), EditorLists.Posts).Source = EditorLists.Page;
+        editor.Pages[EditorLists.Section][0].Regions[0].Block.ShouldBe("cards");
+
+        var saved = Server(editor);
+        saved.Validate().ShouldBeEmpty();
+        saved.Templates.Keys.ShouldBe(["section"]);
+        saved.Sections["sport"].Rows.Count.ShouldBe(2);
+        saved.Sections["sport"].Rows[0].Regions[0].Block.ShouldBe("list");
+
+        // The preview of a section's own list reads that section.
+        EditorLists.PreviewSource(sport, editor.Pages[sport][1].Regions[0], "sport").ShouldBe((EditorLists.Term, "sport"));
+        editor.RemoveTemplate(sport);
+        Server(editor).Sections.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Sections_templates_come_back_as_saved()
+    {
+        var dto = System.Text.Json.JsonSerializer.Deserialize<soft.square.net.WebApi.Modules.SiteTemplates.Client.TemplatesDto>(
+            """{"version":3,"templates":{},"sections":{"sport":{"rows":[{"regions":[{"id":"main","type":"main","width":12,"title":null}]}]}}}""",
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+        var editor = new TemplateEditor();
+        editor.Load(dto);
+
+        editor.Sections.ShouldBe(["sport"]);
+        editor.Has(EditorLists.Section).ShouldBeFalse();
+        Server(editor).Sections["sport"].Rows[0].Regions[0].Id.ShouldBe("main");
     }
 
     [Fact]
