@@ -25,12 +25,29 @@
     <div class="st-kinds" role="group" aria-label="@L["Page"]">
       @foreach (var k in EditorLists.Kinds)
       {
-        <button type="button" class="mud-button-root mud-button-medium @(k == _kind ? "mud-button-filled mud-button-primary" : "mud-button-outlined mud-button-primary")"
-                aria-pressed="@(k == _kind ? "true" : "false")" @onclick="() => Show(k)">
-          @L[KindName(k)] @(_editor.Has(k) ? "●" : "")
+        <button type="button" class="mud-button-root mud-button-medium @(k == EditorLists.KindOf(_kind) ? "mud-button-filled mud-button-primary" : "mud-button-outlined mud-button-primary")"
+                aria-pressed="@(k == EditorLists.KindOf(_kind) ? "true" : "false")" @onclick="() => Show(k)">
+          @L[KindName(k)] @(_editor.Has(k) || (k == EditorLists.Section && _editor.Sections.Count > 0) ? "●" : "")
         </button>
       }
     </div>
+
+    @if (EditorLists.KindOf(_kind) == EditorLists.Section)
+    {
+      @* The default template, or the one a section has for itself. *@
+      <section class="mud-paper mud-elevation-1 st-card">
+        <label class="st-field"><span>@L["Template for"]</span>
+          <select class="mud-input-slot" dir="auto" @bind:get="_kind" @bind:set="Show">
+            <option value="@EditorLists.Section">@L["All sections (the default template)"]</option>
+            @foreach (var s in SectionChoices)
+            {
+              <option value="@EditorLists.PageOf(s.Value)">@s.Label@(_editor.Has(EditorLists.PageOf(s.Value)) ? " ● " + L["its own template"] : "")</option>
+            }
+          </select>
+        </label>
+        <p class="st-muted">@L["A section without a template of its own uses the default one. A sub-section does not take its section's template."]</p>
+      </section>
+    }
 
     <datalist id="st-views">@foreach (var v in EditorLists.Views) { <option value="@v"></option> }</datalist>
     <datalist id="st-term">@foreach (var s in _sections) { <option value="@s.Value">@s.Label</option> }</datalist>
@@ -41,7 +58,21 @@
       @if (!_editor.Has(_kind))
       {
         <section class="mud-paper mud-elevation-1 st-card">
-          <p>@L["This page has no template: the site draws its built-in layout."]</p>
+          @if (OwnSection is { } section && _editor.Has(EditorLists.Section))
+          {
+            <p>@L["This section uses the default template."]</p>
+            <div class="st-actions">
+              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@TooMany" @onclick="() => _editor.Customize(section)">@L["Make its own from the default template"]</button>
+            </div>
+          }
+          else
+          {
+            <p>@L["This page has no template: the site draws its built-in layout."]</p>
+          }
+          @if (TooMany)
+          {
+            <p class="st-muted">@L["At most {0} sections can have their own template.", EditorLists.MaxSections]</p>
+          }
           @if (_kind == EditorLists.Post)
           {
             <p class="st-muted">@L["For posts without a design of their own. A designed post keeps its design."]</p>
@@ -49,9 +80,9 @@
           <div class="st-actions">
             @if (EditorLists.AreasOf(_kind).Count > 0)
             {
-              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => Start(true)">@L[_kind == EditorLists.Post ? "Start with the post and a sidebar" : "Start with a list and a sidebar"]</button>
+              <button type="button" class="mud-button-root @StartStyle mud-button-primary mud-button-medium" disabled="@TooMany" @onclick="() => Start(true)">@L[_kind == EditorLists.Post ? "Start with the post and a sidebar" : "Start with a list and a sidebar"]</button>
             }
-            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => Start(false)">@L[_kind == EditorLists.Post ? "Start with the post alone" : "Start with the list alone"]</button>
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@TooMany" @onclick="() => Start(false)">@L[_kind == EditorLists.Post ? "Start with the post alone" : "Start with the list alone"]</button>
           </div>
         </section>
       }
@@ -155,14 +186,14 @@
         }
         <div class="st-actions">
           <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(rows.Count >= EditorLists.MaxRows)" @onclick="() => _editor.AddRow(_kind)">@L["Add row"]</button>
-          <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="() => _editor.RemoveTemplate(_kind)">@L["Remove this template"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="() => _editor.RemoveTemplate(_kind)">@L[OwnSection is null ? "Remove this template" : "Go back to the default template"]</button>
         </div>
 
         <section class="mud-paper mud-elevation-1 st-card">
           <div class="st-head">
             <h2 class="mud-typography mud-typography-h6">@L["Preview"]</h2>
             <span class="st-spacer"></span>
-            @if (EditorLists.SubjectOf(_kind) is not null)
+            @if (OwnSection is null && EditorLists.SubjectOf(_kind) is not null)
             {
               <label class="st-field"><span>@L["Preview for"]</span>
                 @if (SubjectsOf(_kind) is { Count: > 0 } subjects)
@@ -229,11 +260,23 @@
 
   private string VersionText => VersionLine(_current);
 
-  private void Show(string kind)
+  private void Show(string? kind)
   {
-    _kind = kind;
+    _kind = kind ?? EditorLists.Section;
     Error = null;
   }
+
+  /// <summary>The section whose own template is open; null: a page kind's.</summary>
+  private string? OwnSection => EditorLists.SectionOf(_kind);
+
+  private bool TooMany => OwnSection is not null && _editor.Sections.Count >= EditorLists.MaxSections;
+
+  private string StartStyle => OwnSection is not null && _editor.Has(EditorLists.Section) ? "mud-button-outlined" : "mud-button-filled";
+
+  /// <summary>The site's sections, then those with a template that are not among them (any more, or they could not be read).</summary>
+  private IEnumerable<Suggestion> SectionChoices => _sections.Concat(_editor.Sections.Where(s => _sections.All(k => k.Value != s))
+    .Select(s => new Suggestion(s, _sections.Count > 0 ? $"{s} ({L["No longer a section"]})" : s)))
+    .Concat(OwnSection is { } open && !_editor.Has(_kind) && _sections.All(k => k.Value != open) ? [new Suggestion(open, open)] : []);
 
   private void Start(bool sidebar) => _editor.Start(_kind, sidebar);
 
@@ -247,11 +290,13 @@
   private (string Source, string? Value) KeyOf(RegionModel region) => EditorLists.PreviewSource(_kind, region, Subject);
 
   /// <summary>The section, tag, author or post type the preview stands for: the one chosen, else the first there is.</summary>
-  private string? Subject => _subjects.GetValueOrDefault(_kind) ?? SubjectsOf(_kind).FirstOrDefault()?.Value;
+  private string? Subject => OwnSection ?? _subjects.GetValueOrDefault(_kind) ?? SubjectsOf(_kind).FirstOrDefault()?.Value;
 
   private IReadOnlyList<Suggestion> SubjectsOf(string kind) => EditorLists.SubjectOf(kind) switch
   {
-    EditorLists.Term => _sections, EditorLists.Concept => _concepts, EditorLists.Kind => _postKinds, _ => []
+    // The default template's preview is for a section that uses it.
+    EditorLists.Term => _sections.Where(s => !_editor.Has(EditorLists.PageOf(s.Value))).ToList() is { Count: > 0 } those ? those : _sections,
+    EditorLists.Concept => _concepts, EditorLists.Kind => _postKinds, _ => []
   };
 
   private Task SetSubjectAsync(string? subject)

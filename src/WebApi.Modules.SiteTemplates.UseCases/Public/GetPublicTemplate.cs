@@ -12,7 +12,12 @@ public sealed record PublicRegion(string Id, string Type, int Width, string? Dis
 
 public sealed record PublicRow(IReadOnlyList<PublicRegion> Regions);
 
-public sealed record PublicTemplate(int Version, string Kind, IReadOnlyList<PublicRow> Rows);
+/// <param name="Rows">The kind's template; empty when only some sections have one.</param>
+/// <param name="Sections">
+/// Of the <c>section</c> kind: the sections with a template of their own, by slug, which replaces <paramref name="Rows"/>
+/// there. All in one answer, so the site asks once whatever address a reader opens.
+/// </param>
+public sealed record PublicTemplate(int Version, string Kind, IReadOnlyList<PublicRow> Rows, IReadOnlyDictionary<string, IReadOnlyList<PublicRow>>? Sections = null);
 
 public sealed class GetPublicTemplateHandler(TemplatesReader reader) : IQueryHandler<GetPublicTemplateQuery, Result<PublicTemplate>>
 {
@@ -23,12 +28,20 @@ public sealed class GetPublicTemplateHandler(TemplatesReader reader) : IQueryHan
             return Result<PublicTemplate>.Invalid(new ValidationError($"'kind' is one of {string.Join(", ", PageKinds.All)}."));
 
         var current = await reader.CurrentAsync(ct);
-        if (!current.Templates.TryGetValue(kind, out var template))
+        var sections = kind == PageKinds.Section && current.Sections is { Count: > 0 } own ? own : null;
+        var template = current.Templates.GetValueOrDefault(kind);
+        if (template is null && sections is null)
             return Result<PublicTemplate>.NotFound($"No template: the {kind} page has none.");
 
         var language = query.Language ?? "";
+        return new PublicTemplate(current.Version, kind, RowsOf(template, language),
+            sections?.ToDictionary(s => s.Key, s => RowsOf(s.Value, language)));
+    }
+
+    private static IReadOnlyList<PublicRow> RowsOf(PageTemplate? template, string language)
+    {
         var rows = new List<PublicRow>();
-        foreach (var row in template.Rows)
+        foreach (var row in template?.Rows ?? [])
         {
             var regions = new List<PublicRegion>();
             foreach (var region in row.Regions)
@@ -41,7 +54,7 @@ public sealed class GetPublicTemplateHandler(TemplatesReader reader) : IQueryHan
             }
             if (regions.Count > 0) rows.Add(new(regions));
         }
-        return new PublicTemplate(current.Version, kind, rows);
+        return rows;
     }
 
     /// <summary>The words of a language ("ar-EG" falls back to "ar"); null when there are none.</summary>

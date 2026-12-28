@@ -35,6 +35,23 @@ public class TemplateRules
         Sample.Set("magazine", [Sample.Main()]).Validate().ShouldHaveSingleItem().ShouldContain("not a page kind");
 
     [Fact]
+    public void A_section_has_its_own_template_by_the_rules_of_a_section_page()
+    {
+        static SiteTemplateSet Of(string section, params Region[] row) => new() { Sections = Sample.Set(section, row).Templates };
+        var side = new Region { Id = "side", Type = RegionTypes.Widgets, Width = 4, Area = "section.sidebar" };
+
+        Of("sport", Sample.Main(8), side).Validate().ShouldBeEmpty();
+        Of("sport", Sample.Main(8), side with { Area = "home.sidebar" }).Validate().ShouldHaveSingleItem().ShouldStartWith("section 'sport': region 'side'");
+        Of("a/b", Sample.Main()).Validate().ShouldHaveSingleItem().ShouldContain("name the section");
+        new SiteTemplateSet
+        {
+            Sections = Enumerable.Range(1, SiteTemplateSet.MaxSections + 1).ToDictionary(i => $"s{i}", _ => new PageTemplate { Rows = [new() { Regions = [Sample.Main()] }] })
+        }.Validate().ShouldHaveSingleItem().ShouldContain("at most 40 sections");
+        // Stored before sections had their own: none.
+        SiteTemplatesJson.Read("""{"templates":{}}""").Sections.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Exactly_one_main_region()
     {
         Sample.Set("home", [Sample.Latest()]).Validate().ShouldHaveSingleItem().ShouldContain("exactly one main");

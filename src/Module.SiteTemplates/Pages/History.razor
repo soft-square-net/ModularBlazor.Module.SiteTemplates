@@ -59,6 +59,11 @@
         <h3 class="mud-typography mud-typography-subtitle1">@L[Editor.KindName(kind)]</h3>
         <TemplatePreview Rows="_editor.Preview(kind, _ => null)" Language="@Language" Kind="@kind" />
       }
+      @foreach (var section in _editor.Sections)
+      {
+        <h3 class="mud-typography mud-typography-subtitle1">@L["Section pages"]: <bdi>@(_sections.FirstOrDefault(s => s.Value == section)?.Label ?? section)</bdi></h3>
+        <TemplatePreview Rows="_editor.Preview(EditorLists.PageOf(section), _ => null)" Language="@Language" Kind="@EditorLists.Section" />
+      }
     </section>
   }
 </div>
@@ -67,6 +72,7 @@
   private const int PageSize = 20;
   private readonly TemplateEditor _editor = new();
   private readonly MenuEditor _menu = new();
+  private IReadOnlyList<Suggestion> _sections = [];
   private TemplatesVersionPage? _page;
   private int? _open;
   private int _number = 1;
@@ -96,6 +102,8 @@
     var saved = await Api.GetVersionAsync(version);
     _editor.Load(saved);
     _menu.Load(saved, null);
+    if (_editor.Sections.Count > 0 && _sections.Count == 0)
+      _sections = await new Lookups(HttpClients.CreateClient(HttpClientNames.WebApi)).SectionsAsync(Language);
     _open = version;
   });
 

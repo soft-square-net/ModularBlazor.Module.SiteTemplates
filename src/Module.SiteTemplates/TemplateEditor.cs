@@ -13,9 +13,20 @@ public static class EditorLists
     public static readonly IReadOnlyList<string> Sources = [Latest, Term, Kind, Concept, Page];
     public static readonly IReadOnlyList<string> Views = ["card", "teaser", "list-item"];
     public static readonly IReadOnlyList<string> Blocks = ["lead", "list", "digest", "cards", "feature", "carousel", "reel"];
-    public const int MaxRows = 12, MaxRegionsPerRow = 4, MaxRegions = 12, MaxPosts = 20, MaxPageSize = 100;
+    public const int MaxSections = 40, MaxRows = 12, MaxRegionsPerRow = 4, MaxRegions = 12, MaxPosts = 20, MaxPageSize = 100;
 
-    public static IReadOnlyList<string> AreasOf(string kind) => kind switch
+    /// <summary>
+    /// The editor's key of a section's own template ("section:sport"). Everything below takes it as it takes a page kind:
+    /// such a page has the rules of <see cref="Section"/>.
+    /// </summary>
+    public static string PageOf(string section) => $"{Section}:{section}";
+
+    /// <summary>The section a template is for alone; null for a page kind's.</summary>
+    public static string? SectionOf(string page) => page.StartsWith(Section + ":", StringComparison.Ordinal) ? page[(Section.Length + 1)..] : null;
+
+    public static string KindOf(string page) => SectionOf(page) is null ? page : Section;
+
+    public static IReadOnlyList<string> AreasOf(string kind) => KindOf(kind) switch
     {
         Home => ["home.sidebar", "home.after-list"],
         Section => ["section.sidebar"],
@@ -28,7 +39,7 @@ public static class EditorLists
     public static IReadOnlyList<string> SourcesOf(string kind) => kind is Home or Post ? [.. Sources.Where(s => s != Page)] : Sources;
 
     /// <summary>What a page of this kind is about, as a source of posts; null for the home page and a post.</summary>
-    public static string? SubjectOf(string kind) => kind switch
+    public static string? SubjectOf(string kind) => KindOf(kind) switch
     {
         Section => Term, Tag => Concept, Author => Author, PostType => Kind, _ => null
     };
@@ -98,26 +109,36 @@ public sealed class TemplateEditor
 
     public int Version { get; private set; }
 
-    /// <summary>The rows of each page kind that has a template.</summary>
+    /// <summary>The rows of each template: by page kind, and by <see cref="EditorLists.PageOf"/> for a section's own.</summary>
     public Dictionary<string, List<RowModel>> Pages { get; } = [];
 
     public bool Has(string kind) => Pages.ContainsKey(kind);
+
+    /// <summary>The sections with a template of their own, in order.</summary>
+    public IReadOnlyList<string> Sections => [.. Pages.Keys.Select(EditorLists.SectionOf).OfType<string>().Order(StringComparer.Ordinal)];
+
+    /// <summary>Gives a section a template of its own that starts as a copy of the default one.</summary>
+    public void Customize(string section) =>
+        Pages[EditorLists.PageOf(section)] = ToRows(new PageTemplate { Rows = ToTemplate(EditorLists.Section, Pages[EditorLists.Section]).Rows });
 
     public void Load(TemplatesDto dto)
     {
         Version = dto.Version;
         Pages.Clear();
-        foreach (var (kind, template) in dto.Templates)
+        foreach (var (kind, template) in dto.Templates) Pages[kind] = ToRows(template);
+        foreach (var (section, template) in dto.Sections ?? new Dictionary<string, PageTemplate>()) Pages[EditorLists.PageOf(section)] = ToRows(template);
+    }
+
+    private static List<RowModel> ToRows(PageTemplate template)
+    {
+        var rows = new List<RowModel>();
+        foreach (var row in template.Rows ?? [])
         {
-            var rows = new List<RowModel>();
-            foreach (var row in template.Rows ?? [])
-            {
-                var model = new RowModel();
-                model.Regions.AddRange((row.Regions ?? []).Select(ToModel));
-                rows.Add(model);
-            }
-            Pages[kind] = rows;
+            var model = new RowModel();
+            model.Regions.AddRange((row.Regions ?? []).Select(ToModel));
+            rows.Add(model);
         }
+        return rows;
     }
 
     /// <summary>A first template: the page's list alone, or beside its sidebar.</summary>
@@ -243,11 +264,14 @@ public sealed class TemplateEditor
     {
         Version = Version,
         Comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim(),
-        Templates = Pages.ToDictionary(p => p.Key, p => new PageTemplate
-        {
-            Rows = p.Value.Where(r => r.Regions.Count > 0)
-                .Select(r => new TemplateRow { Regions = r.Regions.Select(m => ToRegion(p.Key, m)).ToList() }).ToList()
-        })
+        Templates = Pages.Where(p => EditorLists.SectionOf(p.Key) is null).ToDictionary(p => p.Key, p => ToTemplate(p.Key, p.Value)),
+        Sections = Sections.ToDictionary(s => s, s => ToTemplate(EditorLists.Section, Pages[EditorLists.PageOf(s)]))
+    };
+
+    private static PageTemplate ToTemplate(string kind, List<RowModel> rows) => new()
+    {
+        Rows = rows.Where(r => r.Regions.Count > 0)
+            .Select(r => new TemplateRow { Regions = r.Regions.Select(m => ToRegion(kind, m)).ToList() }).ToList()
     };
 
     private static void Move<T>(List<T> list, T item, int by)

@@ -1140,6 +1140,9 @@ namespace soft.square.net.WebApi.Modules.SiteTemplates.Client
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.IReadOnlyList<PublicRow> Rows { get; set; } = new System.Collections.Generic.List<PublicRow>();
 
+        [System.Text.Json.Serialization.JsonPropertyName("sections")]
+        public System.Collections.Generic.IDictionary<string, System.Collections.Generic.IReadOnlyList<PublicRow>>? Sections { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -1273,6 +1276,9 @@ namespace soft.square.net.WebApi.Modules.SiteTemplates.Client
         [System.Text.Json.Serialization.JsonPropertyName("menu")]
         public SiteMenu? Menu { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("sections")]
+        public System.Collections.Generic.IDictionary<string, PageTemplate>? Sections { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -1296,6 +1302,9 @@ namespace soft.square.net.WebApi.Modules.SiteTemplates.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("comment")]
         public string? Comment { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("sections")]
+        public System.Collections.Generic.IDictionary<string, PageTemplate>? Sections { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

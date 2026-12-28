@@ -13,15 +13,21 @@ public sealed class Get : IEndpoint
             .WithSummary("The tenant's templates, one per page kind that has one.");
 }
 
-/// <summary>PUT /templates: save the templates as the next version; <c>version</c> is the version the editor opened.</summary>
+/// <summary>PUT /templates: save the templates as the next version; <c>version</c> is the version the editor opened. Without
+/// <c>sections</c> the sections' own templates stay as they are.</summary>
 public sealed class Save : IEndpoint
 {
-    public sealed record TemplatesSave(int Version, IReadOnlyDictionary<string, PageTemplate>? Templates, string? Comment = null);
+    public sealed record TemplatesSave(int Version, IReadOnlyDictionary<string, PageTemplate>? Templates, string? Comment = null,
+        IReadOnlyDictionary<string, PageTemplate>? Sections = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
         group.MapPut("/", async (TemplatesSave save, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new SaveTemplatesCommand(save.Version,
-                    new SiteTemplateSet { Templates = save.Templates ?? new Dictionary<string, PageTemplate>() }, save.Comment), ct)).ToOkResult())
+                    new SiteTemplateSet
+                    {
+                        Templates = save.Templates ?? new Dictionary<string, PageTemplate>(),
+                        Sections = save.Sections ?? new Dictionary<string, PageTemplate>()
+                    }, save.Comment, KeepSections: save.Sections is null), ct)).ToOkResult())
             .RequirePermission(SiteTemplatesPermissions.Manage)
             .WithName("SiteTemplates_Save")
             .WithSummary("Save the templates as a new version (400 when invalid, 409 when someone saved since).");

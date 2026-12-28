@@ -60,6 +60,46 @@ public class UseCaseTests
         result.ValidationErrors.ShouldNotBeEmpty();
     }
 
+    [Fact]
+    public async Task A_save_that_does_not_speak_of_sections_keeps_their_templates()
+    {
+        var sport = Sample.Set("sport", [Sample.Main()]).Templates;
+        Stored(TemplatesDocument.Create(Sample.Home() with { Sections = sport }, "user-1", TestClock.Start, null));
+
+        (await Save.Handle(new SaveTemplatesCommand(1, Sample.Home(), null, KeepSections: true), Ct)).Value.Sections!.Keys.ShouldBe(["sport"]);
+        (await Save.Handle(new SaveTemplatesCommand(2, Sample.Home(), null), Ct)).Value.Sections!.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_restore_brings_the_sections_templates_back()
+    {
+        var old = Sample.Home() with { Sections = Sample.Set("sport", [Sample.Main()]).Templates };
+        Stored(TemplatesDocument.Create(Sample.Home(), "user-1", TestClock.Start, null));
+        var history = Substitute.For<ITemplatesHistory>();
+        history.GetAsync(1, Arg.Any<CancellationToken>()).Returns(TemplatesDto.Of(1, old, TestClock.Start, "user-1"));
+
+        var restored = await new RestoreTemplatesVersionHandler(_documents, history, _access, _events, _tenant, new TestClock())
+            .Handle(new RestoreTemplatesVersionCommand(1), Ct);
+
+        restored.Value.Sections!.Keys.ShouldBe(["sport"]);
+    }
+
+    [Fact]
+    public async Task The_section_page_answers_with_the_sections_own_templates_too()
+    {
+        var sport = Sample.Set("sport", [Sample.Latest() with { Title = new Dictionary<string, string> { ["ar"] = "الأحدث" } }], [Sample.Main()]).Templates;
+        var both = Sample.Set("section", [Sample.Main()]) with { Sections = sport };
+
+        var page = (await Public(both, "section", "ar")).Value;
+        page.Rows.Count.ShouldBe(1);
+        page.Sections!["sport"][0].Regions.Single().Title.ShouldBe("الأحدث");
+        // Without a default the others keep the built-in page.
+        var alone = (await Public(new SiteTemplateSet { Sections = sport }, "section", "ar")).Value;
+        (alone.Rows.Count, alone.Sections!.Count).ShouldBe((0, 1));
+        (await Public(both, "tag", "ar")).Status.ShouldBe(ResultStatus.NotFound);
+        (await Public(Sample.Set("section", [Sample.Main()]), "section", "ar")).Value.Sections.ShouldBeNull();
+    }
+
     private static async Task<Result<PublicTemplate>> Public(SiteTemplateSet? saved, string? kind, string? lang)
     {
         var documents = Substitute.For<IReadRepository<TemplatesDocument>>();
