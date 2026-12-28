@@ -64,7 +64,8 @@ menu Module.Site shows the sections of its home page; a menu without sections sh
 `Module.SiteTemplates` adds **Site templates** to the app's menu: rows and blocks as forms for each page kind, with
 suggestions for sections, topics and post types, a preview, and the history with restore. The preview of the section, tag,
 author and post type pages is for one section, tag, author or type, chosen above it, and picks the posts as the site does. **Main menu** lists the site's
-sections as a tree: tick the ones to show, name and order them. It calls the API through
+sections as a tree: tick the ones to show, name and order them. In Arabic, sections go by the names Module.Content's
+categories give them (`nameAr`), and a newly ticked section starts with them. The module calls the API through
 `WebApi.Modules.SiteTemplates.Client`, generated from `src/openapi/sitetemplates.json`; after an API change export that
 document again with the platform's `src/WebApi/scripts/Export-ModuleOpenApi.ps1`.
 
