@@ -45,7 +45,7 @@
                 @Line(row)
                 @if (row.Children.Count > 0)
                 {
-                  <ul class="st-menu st-menu--sub" aria-label="@L["Sub-sections of {0}", row.Name]">
+                  <ul class="st-menu st-menu--sub" aria-label="@L["Sub-sections of {0}", NameOf(row)]">
                     @foreach (var child in row.Children)
                     {
                       <li @key="child">@Line(child)</li>
@@ -105,11 +105,13 @@
     await ReloadAsync();
   }
 
+  private static string NameOf(MenuRow row) => row.NameIn(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+
   /// <summary>One section: whether it is in the menu and, when it is, its names and its place.</summary>
   private RenderFragment Line(MenuRow row) => @<div class="st-menu-line">
     <label class="st-check">
       <input type="checkbox" checked="@row.Shown" @onchange="e => _editor.Show(row, e.Value is true)" />
-      <span dir="auto">@row.Name</span>
+      <span dir="auto">@NameOf(row)</span>
       @if (row.IsGone) { <span class="st-error">@L["No longer a section"]</span> }
     </label>
     @if (row.Shown)
@@ -117,8 +119,8 @@
       <label class="st-field"><span>@L["Title (Arabic)"]</span><input class="mud-input-slot" dir="rtl" maxlength="100" @bind="row.TitleAr" /></label>
       <label class="st-field"><span>@L["Title (English)"]</span><input class="mud-input-slot" dir="ltr" maxlength="100" @bind="row.TitleEn" /></label>
       <span class="st-row-actions">
-        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(!_editor.CanMove(row, -1))" @onclick="() => _editor.Move(row, -1)" aria-label="@L["Move earlier"]: @row.Name" title="@L["Move earlier"]">▲</button>
-        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(!_editor.CanMove(row, 1))" @onclick="() => _editor.Move(row, 1)" aria-label="@L["Move later"]: @row.Name" title="@L["Move later"]">▼</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(!_editor.CanMove(row, -1))" @onclick="() => _editor.Move(row, -1)" aria-label="@L["Move earlier"]: @NameOf(row)" title="@L["Move earlier"]">▲</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(!_editor.CanMove(row, 1))" @onclick="() => _editor.Move(row, 1)" aria-label="@L["Move later"]: @NameOf(row)" title="@L["Move later"]">▼</button>
       </span>
     }
   </div>;

@@ -12,20 +12,68 @@ public sealed record Suggestion(string Value, string Label);
 /// </summary>
 public sealed class Lookups(HttpClient http)
 {
-    public Task<IReadOnlyList<Suggestion>> SectionsAsync() => ReadAsync("api/taxonomies/terms?scheme=sections&limit=100",
-        root => Items(root).Select(t => new Suggestion(Text(t, "slug"), Text(t, "path"))));
+    /// <summary>The site's sections by their paths, in Arabic where the Content module's categories name them so.</summary>
+    public async Task<IReadOnlyList<Suggestion>> SectionsAsync(string language)
+    {
+        var arabic = language == "ar" ? await ArabicNamesAsync() : new Dictionary<int, string>();
+        return await ReadAsync("api/taxonomies/terms?scheme=sections&limit=100", root => SectionPaths(root, arabic));
+    }
+
+    /// <summary>Each term with its path, a name of the path replaced where the term has an Arabic one.</summary>
+    public static IEnumerable<Suggestion> SectionPaths(JsonElement root, IReadOnlyDictionary<int, string> arabic)
+    {
+        var terms = Items(root).ToList();
+        var parents = terms.Where(t => Number(t, "id") is not null).ToDictionary(t => Number(t, "id")!.Value, t => Number(t, "parentId"));
+        foreach (var term in terms)
+        {
+            var path = term.TryGetProperty("pathNames", out var names) ? Items(names).Select(n => n.GetString() ?? "").ToArray() : [];
+            var renamed = false;
+            // From the term up to its topmost section; a section above that is not in the answer keeps its name.
+            var id = Number(term, "id");
+            for (var i = path.Length - 1; i >= 0 && id is { } at; i--)
+            {
+                if (arabic.TryGetValue(at, out var name)) (path[i], renamed) = (name, true);
+                id = parents.GetValueOrDefault(at);
+            }
+            yield return new Suggestion(Text(term, "slug"), renamed ? string.Join(" \u203a ", path) : Text(term, "path"));
+        }
+    }
+
+    /// <summary>
+    /// The Arabic names of section terms, by term id: a term has one name, and the Content module's categories filed under
+    /// it have one per language (Module.Content labels the site's cards by the same rule). Empty when they cannot be read.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<int, string>> ArabicNamesAsync()
+    {
+        try
+        {
+            using var json = await http.GetFromJsonAsync<JsonDocument>("api/content/categories");
+            return json is null ? new Dictionary<int, string>() : ArabicNames(json.RootElement);
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException or TaskCanceledException)
+        {
+            return new Dictionary<int, string>();
+        }
+    }
+
+    public static IReadOnlyDictionary<int, string> ArabicNames(JsonElement categories) => Items(categories)
+        .Where(c => Number(c, "termId") is not null && Text(c, "nameAr").Trim().Length > 0 && Text(c, "nameAr") != Text(c, "nameEn"))
+        .GroupBy(c => Number(c, "termId")!.Value).ToDictionary(g => g.Key, g => Text(g.OrderBy(c => Text(c, "id"), StringComparer.Ordinal).First(), "nameAr").Trim());
 
     /// <summary>The site's sections as a tree, in their order; null when they cannot be read.</summary>
     public async Task<SectionTree?> SectionTreeAsync()
     {
         try
         {
+            var names = ArabicNamesAsync();
             using var json = await http.GetFromJsonAsync<JsonDocument>("api/taxonomies/schemes/sections");
+            var arabic = await names;
             if (json is null || !json.RootElement.TryGetProperty("terms", out var terms)) return null;
             var language = Text(json.RootElement, "language");
             return new SectionTree(language.Length > 0 ? language : "en",
                 [.. Items(terms).Where(t => Text(t, "slug").Length > 0).OrderBy(t => Number(t, "position") ?? 0)
-                    .Select(t => new SectionNode(Number(t, "id") ?? 0, Number(t, "parentId"), Text(t, "slug"), Text(t, "name")))]);
+                    .Select(t => new SectionNode(Number(t, "id") ?? 0, Number(t, "parentId"), Text(t, "slug"), Text(t, "name"),
+                        arabic.GetValueOrDefault(Number(t, "id") ?? 0)))]);
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException or TaskCanceledException)
         {

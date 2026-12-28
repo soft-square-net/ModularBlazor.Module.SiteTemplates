@@ -220,7 +220,7 @@
     await ReloadAsync();
     if (!_loaded) return;
     var lookups = Sources;
-    var sections = lookups.SectionsAsync();
+    var sections = lookups.SectionsAsync(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
     var concepts = lookups.ConceptsAsync();
     var kinds = lookups.KindsAsync();
     (_sections, _concepts, _postKinds) = (await sections, await concepts, await kinds);

@@ -3,7 +3,8 @@ using soft.square.net.WebApi.Modules.SiteTemplates.Client;
 namespace soft.square.net.Module.SiteTemplates;
 
 /// <summary>A section term as the menu editor needs it.</summary>
-public sealed record SectionNode(int Id, int? ParentId, string Slug, string Name);
+/// <param name="NameAr">Its Arabic name, when it has one besides <paramref name="Name"/>.</param>
+public sealed record SectionNode(int Id, int? ParentId, string Slug, string Name, string? NameAr = null);
 
 /// <summary>The site's sections, in their own order, and the language their names are in.</summary>
 public sealed record SectionTree(string Language, IReadOnlyList<SectionNode> Nodes);
@@ -15,6 +16,12 @@ public sealed class MenuRow
 
     /// <summary>The section's own name.</summary>
     public required string Name { get; init; }
+
+    /// <summary>Its own name in Arabic, when it has one.</summary>
+    public string? NameAr { get; init; }
+
+    /// <summary>The section's name for an editor who works in a language.</summary>
+    public string NameIn(string language) => language == "ar" ? NameAr ?? Name : Name;
 
     public bool Shown { get; set; }
     public string? TitleAr { get; set; }
@@ -72,7 +79,7 @@ public sealed class MenuEditor
         {
             var node = Find(term);
             if (node is not null) placed.Add(node.Id);
-            var row = Row(term, node?.Name ?? term, title, shown: true, gone: sections is not null && node is null);
+            var row = Row(term, node?.Name ?? term, title, shown: true, gone: sections is not null && node is null, node?.NameAr);
             held.Add((row, node));
             return row;
         }
@@ -100,7 +107,14 @@ public sealed class MenuEditor
         Deeper = nodes.Count - placed.Count;
 
         MenuRow Offer(SectionNode node) => Row(node.Slug, node.Name,
-            known.GetValueOrDefault(node.Slug) ?? new Dictionary<string, string> { [_language] = node.Name }, shown: false, gone: false);
+            known.GetValueOrDefault(node.Slug) ?? NamesOf(node), shown: false, gone: false, node.NameAr);
+
+        Dictionary<string, string> NamesOf(SectionNode node)
+        {
+            var names = new Dictionary<string, string> { [_language] = node.Name };
+            if (node.NameAr is { } arabic) names.TryAdd("ar", arabic);
+            return names;
+        }
     }
 
     /// <summary>Puts a section in the menu, after those in it, or takes it out. A sub-section brings its section with it.</summary>
@@ -154,12 +168,12 @@ public sealed class MenuEditor
 
     private List<MenuRow> ListOf(MenuRow row) => Rows.FirstOrDefault(r => r.Children.Contains(row))?.Children ?? Rows;
 
-    private static MenuRow Row(string term, string name, IDictionary<string, string>? title, bool shown, bool gone)
+    private static MenuRow Row(string term, string name, IDictionary<string, string>? title, bool shown, bool gone, string? nameAr = null)
     {
         title ??= new Dictionary<string, string>();
         return new MenuRow
         {
-            Term = term, Name = name, Shown = shown, IsGone = gone,
+            Term = term, Name = name, NameAr = nameAr, Shown = shown, IsGone = gone,
             TitleAr = title.TryGetValue("ar", out var ar) ? ar : null,
             TitleEn = title.TryGetValue("en", out var en) ? en : null,
             OtherTitles = title.Where(t => t.Key is not ("ar" or "en")).ToDictionary(t => t.Key, t => t.Value)

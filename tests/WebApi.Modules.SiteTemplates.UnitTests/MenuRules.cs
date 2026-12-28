@@ -194,6 +194,37 @@ public class MenuRules
     }
 
     [Fact]
+    public void A_section_goes_by_its_Arabic_name_and_starts_with_it()
+    {
+        var sections = new SectionTree("en", [new(3, null, "sport", "Sport", "رياضة"), new(6, 3, "football", "Football", "كرة القدم"), new(1, null, "local", "Local")]);
+        var editor = Open(new SiteMenu { Entries = [new() { Term = "sport", Title = Words(null, "Sports") }] }, sections);
+        var (sport, local) = (editor.Rows[0], editor.Rows[1]);
+
+        (sport.NameIn("ar"), sport.NameIn("en"), local.NameIn("ar")).ShouldBe(("رياضة", "Sport", "Local"));
+        editor.Show(sport.Children.Single(), true);
+        Server(editor)!.Entries.Single().Title.ShouldBe(Words(null, "Sports")); // a saved label is the editor's own
+        Server(editor)!.Entries.Single().Entries!.Single().Title.ShouldBe(Words("كرة القدم", "Football"));
+    }
+
+    [Fact]
+    public void Section_paths_take_the_Arabic_names_there_are()
+    {
+        static System.Text.Json.JsonElement Json(string text) => System.Text.Json.JsonDocument.Parse(text).RootElement;
+        var arabic = Lookups.ArabicNames(Json("""
+            [{"id":"b","nameEn":"Other sport","nameAr":"ألعاب","termId":3},{"id":"a","nameEn":"Sport","nameAr":"رياضة","termId":3},{"id":"c","nameEn":"Other","nameAr":"أخرى","termId":3},{"nameEn":"Football","nameAr":"كرة القدم","termId":6},
+             {"nameEn":"Local","nameAr":"Local","termId":1},{"nameEn":"Loose","nameAr":"بلا قسم","termId":null},{"nameEn":"Tennis","nameAr":" ","termId":7}]
+            """));
+        var terms = Json("""
+            [{"id":1,"slug":"local","path":"Local","pathNames":["Local"],"parentId":null},{"id":3,"slug":"sport","path":"Sport","pathNames":["Sport"],"parentId":null},
+             {"id":6,"slug":"football","path":"Sport > Football","pathNames":["Sport","Football"],"parentId":3},{"id":7,"slug":"tennis","path":"Sport > Tennis","pathNames":["Sport","Tennis"],"parentId":3},
+             {"id":9,"slug":"far","path":"World > Far","pathNames":["World","Far"],"parentId":8}]
+            """);
+
+        Lookups.SectionPaths(terms, arabic).Select(s => s.Label).ShouldBe(["Local", "رياضة", "رياضة \u203a كرة القدم", "رياضة \u203a Tennis", "World > Far"]);
+        Lookups.SectionPaths(terms, new Dictionary<int, string>()).Select(s => s.Label).ShouldBe(["Local", "Sport", "Sport > Football", "Sport > Tennis", "World > Far"]);
+    }
+
+    [Fact]
     public void A_removed_section_is_marked_and_unreadable_sections_mark_nothing()
     {
         var gone = new SiteMenu { Entries = [new() { Term = "weather", Title = Words("طقس") }] };
