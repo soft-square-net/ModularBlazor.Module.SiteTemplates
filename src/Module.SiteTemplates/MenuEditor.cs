@@ -41,6 +41,7 @@ public sealed class MenuRow
 public sealed class MenuEditor
 {
     private string _language = "en";
+    private List<MenuRow> _home = [];
 
     public int Version { get; private set; }
 
@@ -61,6 +62,7 @@ public sealed class MenuEditor
         _language = sections?.Language ?? "en";
         var nodes = sections?.Nodes ?? [];
         var known = TitlesOf(dto);
+        _home = HomeSections(dto).Select(s => Row(s.Term, s.Term, s.Title, shown: true, gone: false)).ToList();
         var placed = new HashSet<int>();
         SectionNode? Find(string term) => nodes.FirstOrDefault(n => n.Slug == term) ?? nodes.FirstOrDefault(n => n.Id.ToString() == term);
 
@@ -129,8 +131,11 @@ public sealed class MenuEditor
         list.Insert(from + by, row);
     }
 
-    /// <summary>What the site shows: the ticked sections and, in each, the ticked sub-sections.</summary>
-    public IEnumerable<MenuRow> Shown => Rows.Where(r => r.Shown);
+    /// <summary>
+    /// What the site shows: the ticked sections and, in each, the ticked sub-sections; without a menu of its own, the home
+    /// page's sections, whatever was ticked before going back to them.
+    /// </summary>
+    public IEnumerable<MenuRow> Shown => Own ? Rows.Where(r => r.Shown) : _home;
 
     public MenuSave ToSave(string? comment) => new()
     {

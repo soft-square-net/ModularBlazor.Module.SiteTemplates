@@ -141,6 +141,25 @@ public class MenuRules
     }
 
     [Fact]
+    public void Going_back_shows_the_home_pages_sections_before_it_is_saved()
+    {
+        var home = Sample.Set("home", [Sample.Main()], [new Region
+        {
+            Id = "local", Type = RegionTypes.Posts, Source = new() { Kind = SourceKinds.Term, Value = "local" }, Title = Words("محليات", "Local")
+        }]);
+        var editor = Open(Menu(), Sections, home);
+        editor.Shown.Select(r => r.Term).ShouldBe(["sport", "culture"]);
+
+        editor.Own = false;
+        editor.Shown.Select(r => r.Label("en")).ShouldBe(["Local"]);
+        editor.Shown.Single().Children.ShouldBeEmpty();
+        editor.ToSave(null).Menu.ShouldBeNull();
+
+        editor.Own = true; // a change of mind: what was ticked is still there
+        editor.Shown.Select(r => r.Term).ShouldBe(["sport", "culture"]);
+    }
+
+    [Fact]
     public void A_saved_menu_comes_back_as_it_was_saved()
     {
         var editor = Open(Menu(), Sections);
