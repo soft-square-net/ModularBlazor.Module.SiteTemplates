@@ -1,0 +1,20 @@
+@inherits SiteTemplatesPageBase
+@* The main menu as the site draws it, with every list open. *@
+<ul class="st-menu-preview" dir="@(Language == "ar" ? "rtl" : "ltr")" lang="@Language">
+  <li>@(Language == "ar" ? "الرئيسية" : "Home")</li>
+  @foreach (var row in Editor.Shown)
+  {
+    <li>
+      @row.Label(Language)
+      @if (row.Children.Any(c => c.Shown))
+      {
+        <ul>@foreach (var child in row.Children.Where(c => c.Shown)) { <li>@child.Label(Language)</li> }</ul>
+      }
+    </li>
+  }
+</ul>
+
+@code {
+  [Parameter, EditorRequired] public MenuEditor Editor { get; set; } = default!;
+  [Parameter] public string Language { get; set; } = "ar";
+}

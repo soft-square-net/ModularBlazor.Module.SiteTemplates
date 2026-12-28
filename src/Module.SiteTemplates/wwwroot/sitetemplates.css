@@ -24,6 +24,15 @@
 .st-table { inline-size: 100%; border-collapse: collapse; }
 .st-table th, .st-table td { padding: 6px 8px; text-align: start; border-block-end: 1px solid var(--mud-palette-lines-default); }
 .st-row-actions { white-space: nowrap; }
+.st-menu { list-style: none; margin: 12px 0 0; padding: 0; }
+.st-menu > .st-region { margin-block-end: 8px; }
+.st-menu--sub { margin-block-start: 8px; margin-inline-start: 24px; padding-inline-start: 12px; border-inline-start: 2px solid var(--mud-palette-lines-default); }
+.st-menu-line { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; min-block-size: 36px; padding-block: 4px; }
+.st-menu-line > .st-field { flex: 1 1 160px; }
+.st-check { display: flex; flex: 1 1 180px; gap: 8px; align-items: center; min-block-size: 36px; cursor: pointer; }
+.st-check input { inline-size: 18px; block-size: 18px; accent-color: var(--mud-palette-primary); }
+.st-menu-preview { display: flex; flex-wrap: wrap; gap: 8px 24px; list-style: none; margin: 8px 0 0; padding: 0; font-weight: 600; }
+.st-menu-preview ul { list-style: none; margin: 4px 0 0; padding: 4px 12px; font-weight: 400; border: 1px solid var(--mud-palette-lines-default); border-radius: 6px; }
 .st-preview { container-type: inline-size; }
 .st-preview-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; margin-block-end: 8px; align-items: stretch; }
 .st-preview-cell { padding: 8px; border: 1px dashed var(--mud-palette-lines-default); border-radius: 6px; overflow-wrap: break-word; min-inline-size: 0; }

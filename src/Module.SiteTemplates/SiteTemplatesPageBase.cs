@@ -98,6 +98,10 @@ public abstract class SiteTemplatesPageBase : ComponentBase
 
     protected static string When(DateTimeOffset? at) => at is { } time ? $"\u2066{time.ToLocalTime():yyyy-MM-dd HH:mm}\u2069" : ""; // kept left to right in Arabic
 
+    protected string VersionLine(TemplatesDto? current) => current is null ? "" : current.Version == 0
+        ? L["Never saved."]
+        : L["Version {0}, saved by {1} on {2}.", current.Version, Who(current.UpdatedBy), When(current.UpdatedAt)];
+
     /// <summary>The server records the user's id; a long one is shortened so the line stays readable.</summary>
     protected static string Who(string? user) => Guid.TryParse(user, out _) ? user![..8] : user ?? "";
 }

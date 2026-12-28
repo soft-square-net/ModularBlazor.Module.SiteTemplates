@@ -38,7 +38,9 @@ add up to at most 12. Every template has exactly one `main` region.
 | `PUT /templates` | `sitetemplates.manage` | save as the next version; `version` is the one opened (409 if stale) |
 | `GET /templates/history`, `/history/{version}` | `sitetemplates.manage` | who changed them, and one version |
 | `POST /templates/restore/{version}` | `sitetemplates.manage` | save an earlier version again |
+| `PUT /menu` | `sitetemplates.manage` | save the main menu as the next version; `menu: null` removes it |
 | `GET /public/page?kind=&lang=` | anonymous | one kind's template in one language; 404 when it has none |
+| `GET /public/menu?lang=` | anonymous | the main menu in one language; 404 when none was made |
 
 A save publishes `sitetemplates.changed.v1` `{ "tenant", "version" }` through the outbox.
 
@@ -48,10 +50,17 @@ A save publishes `sitetemplates.changed.v1` `{ "tenant", "version" }` through th
 own; its `main` region is the article, and a designed post keeps its design). `author` and `kind` pages have no widget
 areas.
 
+## The main menu
+
+Up to 12 sections, each with up to 20 sub-sections (two levels), in the editor's order and with a label per language. It is
+part of the same versioned document as the templates: saving one keeps the other, and a restore brings back both. Without a
+menu Module.Site shows the sections of its home page; a menu without sections shows none.
+
 ## Admin pages
 
 `Module.SiteTemplates` adds **Site templates** to the app's menu: rows and blocks as forms for each page kind, with
-suggestions for sections, topics and post types, a preview, and the history with restore. It calls the API through
+suggestions for sections, topics and post types, a preview, and the history with restore. **Main menu** lists the site's
+sections as a tree: tick the ones to show, name and order them. It calls the API through
 `WebApi.Modules.SiteTemplates.Client`, generated from `src/openapi/sitetemplates.json`; after an API change export that
 document again with the platform's `src/WebApi/scripts/Export-ModuleOpenApi.ps1`.
 

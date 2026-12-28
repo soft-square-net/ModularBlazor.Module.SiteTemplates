@@ -17,6 +17,10 @@ public sealed class SiteTemplatesRoutes : ICarterModule
         GetVersion.Map(templates);
         Restore.Map(templates);
 
-        GetPage.Map(app.MapGroup("/public").WithTags("Public"));
+        SaveMenu.Map(app.MapGroup("").WithTags("Menu").AddEndpointFilter<SiteTemplatesProblemsFilter>());
+
+        var open = app.MapGroup("/public").WithTags("Public");
+        GetPage.Map(open);
+        GetPublicMenu.Map(open);
     }
 }

@@ -211,9 +211,7 @@
     StateHasChanged();
   }
 
-  private string VersionText => _current is null ? "" : _current.Version == 0
-    ? L["Never saved."]
-    : L["Version {0}, saved by {1} on {2}.", _current.Version, Who(_current.UpdatedBy), When(_current.UpdatedAt)];
+  private string VersionText => VersionLine(_current);
 
   private void Show(string kind)
   {

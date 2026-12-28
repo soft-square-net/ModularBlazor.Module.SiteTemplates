@@ -1,0 +1,142 @@
+@page "/sitetemplates/menu"
+@inherits SiteTemplatesPageBase
+@*
+  The public site's main menu: which sections it shows, in which order, under which names, and the sub-sections that open
+  under each. Until one is saved the site shows its home page's sections. Saved as a version of the templates (the history
+  has both). Reading needs sitetemplates.read, saving sitetemplates.manage.
+*@
+
+<PageHeader Title="@L["Main menu"]" />
+
+<div class="mud-container st-page">
+  <TemplatesTabs />
+  <header class="st-header">
+    <p class="mud-typography mud-typography-body1 st-muted">@L["Choose the sections in the site's main menu. A section's sub-sections open in a list under it."]</p>
+    <p class="mud-typography mud-typography-body2 st-muted">@VersionLine(_current)</p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 st-error" role="alert">@Error</p>
+  }
+
+  @if (_loaded)
+  {
+    <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+      <section class="mud-paper mud-elevation-1 st-card">
+        @if (!_editor.Own)
+        {
+          <p>@L["The site has no menu of its own: it shows the sections of the home page."]</p>
+          <div class="st-actions">
+            <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => _editor.Own = true">@L["Make a menu"]</button>
+          </div>
+        }
+        else
+        {
+          <h2 class="mud-typography mud-typography-h6">@L["Sections"]</h2>
+          @if (_sections is null)
+          {
+            <p class="st-muted">@L["The site's sections could not be read, so only those already in the menu are shown."]</p>
+          }
+          <ul class="st-menu">
+            @foreach (var row in _editor.Rows)
+            {
+              <li @key="row" class="st-region">
+                @Line(row)
+                @if (row.Children.Count > 0)
+                {
+                  <ul class="st-menu st-menu--sub" aria-label="@L["Sub-sections of {0}", row.Name]">
+                    @foreach (var child in row.Children)
+                    {
+                      <li @key="child">@Line(child)</li>
+                    }
+                  </ul>
+                }
+              </li>
+            }
+          </ul>
+          @if (_editor.Deeper > 0)
+          {
+            <p class="st-muted">@L["The menu has two levels: sections below the second are not offered."]</p>
+          }
+          <div class="st-actions">
+            <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="() => _editor.Own = false">@L["Go back to the home page's sections"]</button>
+          </div>
+        }
+      </section>
+
+      <section class="mud-paper mud-elevation-1 st-card">
+        <div class="st-head">
+          <h2 class="mud-typography mud-typography-h6">@L["Preview"]</h2>
+          <span class="st-spacer"></span>
+          <label class="st-field"><span>@L["Language"]</span>
+            <select class="mud-input-slot" @bind="_language">
+              <option value="ar">العربية</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+        </div>
+        <MenuPreview Editor="_editor" Language="@_language" />
+      </section>
+
+      <section class="mud-paper mud-elevation-1 st-card">
+        <label class="st-field"><span>@L["What changed (optional)"]</span><input class="mud-input-slot" dir="auto" maxlength="500" @bind="_comment" /></label>
+        <div class="st-actions">
+          <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Reload"]</button>
+        </div>
+      </section>
+    </form>
+  }
+</div>
+
+@code {
+  private readonly MenuEditor _editor = new();
+  private SectionTree? _sections;
+  private TemplatesDto? _current;
+  private bool _loaded;
+  private string _language = "ar";
+  private string? _comment;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    _language = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? "ar" : "en";
+    await ReloadAsync();
+  }
+
+  /// <summary>One section: whether it is in the menu and, when it is, its names and its place.</summary>
+  private RenderFragment Line(MenuRow row) => @<div class="st-menu-line">
+    <label class="st-check">
+      <input type="checkbox" checked="@row.Shown" @onchange="e => _editor.Show(row, e.Value is true)" />
+      <span dir="auto">@row.Name</span>
+      @if (row.IsGone) { <span class="st-error">@L["No longer a section"]</span> }
+    </label>
+    @if (row.Shown)
+    {
+      <label class="st-field"><span>@L["Title (Arabic)"]</span><input class="mud-input-slot" dir="rtl" maxlength="100" @bind="row.TitleAr" /></label>
+      <label class="st-field"><span>@L["Title (English)"]</span><input class="mud-input-slot" dir="ltr" maxlength="100" @bind="row.TitleEn" /></label>
+      <span class="st-row-actions">
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(!_editor.CanMove(row, -1))" @onclick="() => _editor.Move(row, -1)" aria-label="@L["Move earlier"]: @row.Name" title="@L["Move earlier"]">▲</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(!_editor.CanMove(row, 1))" @onclick="() => _editor.Move(row, 1)" aria-label="@L["Move later"]: @row.Name" title="@L["Move later"]">▼</button>
+      </span>
+    }
+  </div>;
+
+  private Task ReloadAsync() => RunAsync(async () =>
+  {
+    var sections = new Lookups(HttpClients.CreateClient(HttpClientNames.WebApi)).SectionTreeAsync();
+    _current = await Api.GetAsync();
+    _sections = await sections;
+    _editor.Load(_current, _sections);
+    _loaded = true;
+  });
+
+  private async Task SaveAsync() => await RunAsync(async () =>
+  {
+    _current = await Api.SaveMenuAsync(_editor.ToSave(_comment));
+    _editor.Load(_current, _sections);
+    _comment = null;
+    await MudTail.ToastAsync(L["Saved as version {0}.", _current.Version], "success");
+  });
+}

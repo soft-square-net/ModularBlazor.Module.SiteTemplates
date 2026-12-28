@@ -6,9 +6,10 @@ using soft.square.net.WebApi.Modules.SiteTemplates.Core.Templates;
 namespace soft.square.net.WebApi.Modules.SiteTemplates.UseCases.Templates;
 
 /// <summary>A version of the templates as the API shows it. <see cref="Version"/> 0: never saved, no templates.</summary>
-public sealed record TemplatesDto(int Version, IReadOnlyDictionary<string, PageTemplate> Templates, DateTimeOffset? UpdatedAt, string? UpdatedBy)
+public sealed record TemplatesDto(int Version, IReadOnlyDictionary<string, PageTemplate> Templates, DateTimeOffset? UpdatedAt, string? UpdatedBy,
+    SiteMenu? Menu = null)
 {
-    public static TemplatesDto Of(int version, SiteTemplateSet set, DateTimeOffset? at, string? by) => new(version, set.Templates, at, by);
+    public static TemplatesDto Of(int version, SiteTemplateSet set, DateTimeOffset? at, string? by) => new(version, set.Templates, at, by, set.Menu);
 }
 
 public sealed record TemplatesVersionSummary(int Version, string SavedBy, DateTimeOffset SavedAt, string? Comment);
@@ -41,7 +42,7 @@ public sealed record ListTemplatesHistoryQuery(int Page, int PageSize) : IQuery<
 public sealed record GetTemplatesVersionQuery(int Version) : IQuery<Result<TemplatesDto>>;
 
 /// <summary>
-/// Save the templates as their next version. <paramref name="BasedOn"/> is the version the editor opened (0 before the
+/// Save the templates as their next version; the main menu stays as it is (<see cref="SaveMenuCommand"/>). <paramref name="BasedOn"/> is the version the editor opened (0 before the
 /// first save); when someone saved since, it is refused (409) so it cannot undo their change.
 /// </summary>
 public sealed record SaveTemplatesCommand(int BasedOn, SiteTemplateSet Templates, string? Comment) : ICommand<Result<TemplatesDto>>;
@@ -82,7 +83,8 @@ public sealed class SaveTemplatesHandler(IRepository<TemplatesDocument> document
             return Result<TemplatesDto>.Invalid(new ValidationError($"The comment is at most {TemplatesDocument.CommentMaxLength} characters."));
 
         var document = await documents.FirstOrDefaultAsync(new TrackedTemplatesSpec(), ct);
-        return await SaveAsync(documents, events, tenant, document, command.BasedOn, command.Templates, me, clock.GetUtcNow(), command.Comment, ct);
+        var templates = command.Templates with { Menu = document?.Read().Menu };
+        return await SaveAsync(documents, events, tenant, document, command.BasedOn, templates, me, clock.GetUtcNow(), command.Comment, ct);
     }
 
     /// <summary>The save both commands share: the next version, the event in the same save as the templates.</summary>
@@ -124,7 +126,7 @@ public sealed class RestoreTemplatesVersionHandler(IRepository<TemplatesDocument
         if (await history.GetAsync(command.Version, ct) is not { } old) return missing;
         if (await documents.FirstOrDefaultAsync(new TrackedTemplatesSpec(), ct) is not { } document) return missing;
 
-        var templates = new SiteTemplateSet { Templates = old.Templates };
+        var templates = new SiteTemplateSet { Templates = old.Templates, Menu = old.Menu };
         var problems = templates.Validate(); // an old version is checked against today's rules
         if (problems.Count > 0) return Result<TemplatesDto>.Invalid([.. problems.Select(p => new ValidationError(p))]);
         return await SaveTemplatesHandler.SaveAsync(documents, events, tenant, document, document.Version, templates, me, clock.GetUtcNow(),
