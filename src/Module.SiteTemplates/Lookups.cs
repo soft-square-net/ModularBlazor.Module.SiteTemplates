@@ -15,6 +15,24 @@ public sealed class Lookups(HttpClient http)
     public Task<IReadOnlyList<Suggestion>> SectionsAsync() => ReadAsync("api/taxonomies/terms?scheme=sections&limit=100",
         root => Items(root).Select(t => new Suggestion(Text(t, "slug"), Text(t, "path"))));
 
+    /// <summary>The site's sections as a tree, in their order; null when they cannot be read.</summary>
+    public async Task<SectionTree?> SectionTreeAsync()
+    {
+        try
+        {
+            using var json = await http.GetFromJsonAsync<JsonDocument>("api/taxonomies/schemes/sections");
+            if (json is null || !json.RootElement.TryGetProperty("terms", out var terms)) return null;
+            var language = Text(json.RootElement, "language");
+            return new SectionTree(language.Length > 0 ? language : "en",
+                [.. Items(terms).Where(t => Text(t, "slug").Length > 0).OrderBy(t => Number(t, "position") ?? 0)
+                    .Select(t => new SectionNode(Number(t, "id") ?? 0, Number(t, "parentId"), Text(t, "slug"), Text(t, "name")))]);
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException or TaskCanceledException)
+        {
+            return null;
+        }
+    }
+
     public Task<IReadOnlyList<Suggestion>> ConceptsAsync() => ReadAsync("api/keywords/concepts?page=1&pageSize=100",
         root => root.TryGetProperty("items", out var items)
             ? Items(items).Select(c => new Suggestion(Text(c, "slug"), Text(c, "name")))
@@ -63,6 +81,11 @@ public sealed class Lookups(HttpClient http)
 
     private static IEnumerable<JsonElement> Items(JsonElement node) =>
         node.ValueKind == JsonValueKind.Array ? node.EnumerateArray() : [];
+
+    private static int? Number(JsonElement node, string name) =>
+        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n)
+            ? n
+            : null;
 
     private static string Text(JsonElement node, string name) =>
         node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String

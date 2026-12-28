@@ -45,7 +45,7 @@ public sealed class GetPublicTemplateHandler(TemplatesReader reader) : IQueryHan
     }
 
     /// <summary>The words of a language ("ar-EG" falls back to "ar"); null when there are none.</summary>
-    private static string? In(IReadOnlyDictionary<string, string>? words, string language)
+    internal static string? In(IReadOnlyDictionary<string, string>? words, string language)
     {
         if (words is null) return null;
         return words.TryGetValue(language, out var exact)

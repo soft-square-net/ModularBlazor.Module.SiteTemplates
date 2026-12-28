@@ -145,6 +145,9 @@ public sealed partial record SiteTemplateSet
 
     public IReadOnlyDictionary<string, PageTemplate> Templates { get; init; } = new Dictionary<string, PageTemplate>();
 
+    /// <summary>The main menu; null: none was made, the site shows its home page's sections.</summary>
+    public SiteMenu? Menu { get; init; }
+
     [GeneratedRegex("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")]
     private static partial Regex KeyPattern();
 
@@ -162,7 +165,36 @@ public sealed partial record SiteTemplateSet
             else
                 Check(problems, kind, template);
         }
+        if (Menu is not null) CheckMenu(problems, Menu);
         return problems;
+    }
+
+    private static void CheckMenu(List<string> problems, SiteMenu menu)
+    {
+        void Add(string message) => problems.Add($"menu: {message}");
+
+        if (menu.Entries is not { } entries) { Add("send its entries."); return; }
+        if (entries.Count > SiteMenu.MaxEntries) Add($"at most {SiteMenu.MaxEntries} sections.");
+        var terms = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in entries)
+        {
+            if (entry is null) { Add("an entry is empty."); continue; }
+            CheckEntry(entry.Term, entry.Title);
+            if (entry.Entries is { Count: > SiteMenu.MaxSubEntries }) Add($"'{entry.Term}': at most {SiteMenu.MaxSubEntries} sub-sections.");
+            foreach (var sub in entry.Entries ?? [])
+            {
+                if (sub is null) { Add("an entry is empty."); continue; }
+                CheckEntry(sub.Term, sub.Title);
+            }
+        }
+
+        void CheckEntry(string? term, IReadOnlyDictionary<string, string>? title)
+        {
+            if (!IsAddressPart(term)) { Add($"name the section, at most {SourceMaxLength} characters."); return; }
+            if (!terms.Add(term!)) Add($"'{term}' is in the menu twice.");
+            if (title is not { Count: > 0 }) Add($"'{term}': write its title.");
+            else CheckWords(Add, $"'{term}'", "title", title, TitleMaxLength);
+        }
     }
 
     private static void Check(List<string> problems, string kind, PageTemplate? template)
@@ -250,10 +282,13 @@ public sealed partial record SiteTemplateSet
             if (source.Value is not null) add($"{name}: the latest posts take no value.");
         }
         // The value goes into an address Module.Site asks Content for.
-        else if (string.IsNullOrWhiteSpace(source.Value) || source.Value.Length > SourceMaxLength || source.Value is "." or ".."
-                 || source.Value.Any(c => char.IsControl(c) || c is '/' or '\\' or '?' or '#' or '%'))
+        else if (!IsAddressPart(source.Value))
             add($"{name}: name the {source.Kind}, at most {SourceMaxLength} characters.");
     }
+
+    private static bool IsAddressPart(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && value.Length <= SourceMaxLength && value is not ("." or "..")
+        && !value.Any(c => char.IsControl(c) || c is '/' or '\\' or '?' or '#' or '%');
 
     private static void CheckWords(Action<string> add, string name, string what, IReadOnlyDictionary<string, string>? words, int max)
     {

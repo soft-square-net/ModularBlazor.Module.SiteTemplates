@@ -168,6 +168,37 @@
         }
       }
     },
+    "/api/sitetemplates/menu": {
+      "put": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Save the main menu as a new version; without a menu the site goes back to its home page's sections.",
+        "operationId": "SiteTemplates_SaveMenu",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplatesDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sitetemplates/public/page": {
       "get": {
         "tags": [
@@ -204,10 +235,106 @@
           }
         }
       }
+    },
+    "/api/sitetemplates/public/menu": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "The public site's main menu, in one language.",
+        "operationId": "SiteTemplates_GetPublicMenu",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicMenu"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "MenuEntry": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "entries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MenuSubEntry"
+            }
+          }
+        }
+      },
+      "MenuSave": {
+        "required": [
+          "version",
+          "menu"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "menu": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SiteMenu"
+              }
+            ]
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MenuSubEntry": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "PageTemplate": {
         "type": "object",
         "properties": {
@@ -216,6 +343,62 @@
             "items": {
               "$ref": "#/components/schemas/TemplateRow"
             }
+          }
+        }
+      },
+      "PublicMenu": {
+        "required": [
+          "version",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicMenuEntry"
+            }
+          }
+        }
+      },
+      "PublicMenuEntry": {
+        "required": [
+          "term",
+          "title",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicMenuSubEntry"
+            }
+          }
+        }
+      },
+      "PublicMenuSubEntry": {
+        "required": [
+          "term",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -412,6 +595,17 @@
           }
         }
       },
+      "SiteMenu": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MenuEntry"
+            }
+          }
+        }
+      },
       "TemplateRow": {
         "type": "object",
         "properties": {
@@ -453,6 +647,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "menu": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SiteMenu"
+              }
             ]
           }
         }
@@ -575,6 +779,9 @@
   "tags": [
     {
       "name": "Templates"
+    },
+    {
+      "name": "Menu"
     },
     {
       "name": "Public"

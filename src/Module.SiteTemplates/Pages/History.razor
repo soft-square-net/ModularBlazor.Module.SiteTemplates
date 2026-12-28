@@ -45,6 +45,11 @@
   {
     <section class="mud-paper mud-elevation-1 st-card">
       <h2 class="mud-typography mud-typography-h6">@L["Version {0}", version]</h2>
+      @if (_menu.Own)
+      {
+        <h3 class="mud-typography mud-typography-subtitle1">@L["Main menu"]</h3>
+        <MenuPreview Editor="_menu" Language="@Language" />
+      }
       @if (_editor.Pages.Count == 0)
       {
         <p class="st-muted">@L["No page had a template."]</p>
@@ -61,6 +66,7 @@
 @code {
   private const int PageSize = 20;
   private readonly TemplateEditor _editor = new();
+  private readonly MenuEditor _menu = new();
   private TemplatesVersionPage? _page;
   private int? _open;
   private int _number = 1;
@@ -87,7 +93,9 @@
 
   private Task OpenAsync(int version) => RunAsync(async () =>
   {
-    _editor.Load(await Api.GetVersionAsync(version));
+    var saved = await Api.GetVersionAsync(version);
+    _editor.Load(saved);
+    _menu.Load(saved, null);
     _open = version;
   });
 
