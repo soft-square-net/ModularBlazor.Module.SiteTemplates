@@ -50,6 +50,7 @@ public sealed class Lookups(HttpClient http)
             EditorLists.Term => $"/terms/{id}?",
             EditorLists.Concept => $"/concepts/{id}?",
             EditorLists.Kind => $"?kind={id}&",
+            EditorLists.Author => $"/authors/{id}?",
             _ => "?"
         };
         if (source != EditorLists.Latest && value is null or "" or "." or "..") return null;
@@ -57,7 +58,8 @@ public sealed class Lookups(HttpClient http)
         {
             using var json = await http.GetFromJsonAsync<JsonDocument>($"api/content/public/lists/{language}{path}pageSize=100");
             return json is not null && json.RootElement.TryGetProperty("items", out var items)
-                ? [.. Items(items).Select(i => new PreviewPost(Text(i, "publicId"), Text(i, "title")))]
+                ? [.. Items(items).Select(i => new PreviewPost(Text(i, "publicId"), Text(i, "title"),
+                    i.TryGetProperty("leadImage", out var image) && image.ValueKind == JsonValueKind.Object))]
                 : null;
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException or TaskCanceledException)
