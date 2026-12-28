@@ -14,9 +14,12 @@ add up to at most 12. Every template has exactly one `main` region.
 | Type | Takes | Shows |
 | --- | --- | --- |
 | `main` | `display`, `block`, `limit` (1 to 100) | the page's own list, with paging |
-| `posts` | `source`, `display`, `block`, `limit` (1 to 20), `title` | a fixed list: `latest`, a `term`, a post `kind` or a `concept` |
+| `posts` | `source`, `display`, `block`, `limit` (1 to 20), `title` | a fixed list: `latest`, a `term`, a post `kind`, a `concept` or the `page`'s own posts |
 | `widgets` | `area` | one Widgets area of that page kind |
 | `text` | `title`, `text` | a heading and plain text, per language |
+
+The source `page` is for `section`, `tag`, `author` and `kind` templates: the newest posts of whatever the page is about, so
+one template can open every section with that section's own lead story. The main list goes on without them.
 
 `block` is how the site lays the posts out; without it a list shows each post in its `display`:
 

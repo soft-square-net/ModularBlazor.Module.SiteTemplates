@@ -7,10 +7,10 @@ public static class EditorLists
 {
     public const string Home = "home", Section = "section", Tag = "tag", Author = "author", PostType = "kind", Post = "post";
     public const string Main = "main", Posts = "posts", Widgets = "widgets", Text = "text";
-    public const string Latest = "latest", Term = "term", Kind = "kind", Concept = "concept";
+    public const string Latest = "latest", Term = "term", Kind = "kind", Concept = "concept", Page = "page";
     public static readonly IReadOnlyList<string> Kinds = [Home, Section, Tag, Author, PostType, Post];
     public static readonly IReadOnlyList<string> Types = [Main, Posts, Widgets, Text];
-    public static readonly IReadOnlyList<string> Sources = [Latest, Term, Kind, Concept];
+    public static readonly IReadOnlyList<string> Sources = [Latest, Term, Kind, Concept, Page];
     public static readonly IReadOnlyList<string> Views = ["card", "teaser", "list-item"];
     public static readonly IReadOnlyList<string> Blocks = ["lead", "list", "digest", "cards", "feature", "carousel", "reel"];
     public const int MaxRows = 12, MaxRegionsPerRow = 4, MaxRegions = 12, MaxPosts = 20, MaxPageSize = 100;
@@ -23,6 +23,12 @@ public static class EditorLists
         Post => ["post.sidebar", "post.after-body"],
         _ => []
     };
+
+    /// <summary>Where a list on a page of this kind can take its posts: a home page and a post have none of their own.</summary>
+    public static IReadOnlyList<string> SourcesOf(string kind) => kind is Home or Post ? [.. Sources.Where(s => s != Page)] : Sources;
+
+    /// <summary>A source that needs no choice of what exactly.</summary>
+    public static bool IsWhole(string source) => source is Latest or Page;
 
     /// <summary>The blocks a page of this kind can hold.</summary>
     public static IReadOnlyList<string> TypesOf(string kind) =>
@@ -242,7 +248,7 @@ public sealed class TemplateEditor
             region.Limit = r.Limit;
         }
         if (r.Type == EditorLists.Posts)
-            region.Source = new RegionSource { Kind = r.Source, Value = r.Source == EditorLists.Latest ? null : Clean(r.Value) };
+            region.Source = new RegionSource { Kind = r.Source, Value = EditorLists.IsWhole(r.Source) ? null : Clean(r.Value) };
         if (r.Type == EditorLists.Widgets) region.Area = r.Area;
         if (r.HasTitle) region.Title = Words(r.TitleAr, r.TitleEn, r.OtherTitles);
         if (r.Type == EditorLists.Text) region.Text = Words(r.TextAr, r.TextEn, r.OtherTexts);

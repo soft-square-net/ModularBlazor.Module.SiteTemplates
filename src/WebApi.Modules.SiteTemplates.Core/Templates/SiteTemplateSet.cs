@@ -21,6 +21,13 @@ public static class PageKinds
         Post => ["post.sidebar", "post.after-body"],
         _ => []
     };
+
+    /// <summary>
+    /// Where a list on a page of this kind may take its posts. The page's own posts are only for a page about something: on
+    /// the home page they are the latest ones, and a post has none.
+    /// </summary>
+    public static IReadOnlyList<string> SourcesOf(string kind) =>
+        kind is Home or Post ? [.. SourceKinds.All.Where(s => s != SourceKinds.Page)] : SourceKinds.All;
 }
 
 public static class RegionTypes
@@ -44,7 +51,10 @@ public static class SourceKinds
 {
     public const string Latest = "latest", Term = "term", Kind = "kind", Concept = "concept";
 
-    public static IReadOnlyList<string> All { get; } = [Latest, Term, Kind, Concept];
+    /// <summary>The posts of the page itself: of the section, topic, author or post kind it is about.</summary>
+    public const string Page = "page";
+
+    public static IReadOnlyList<string> All { get; } = [Latest, Term, Kind, Concept, Page];
 }
 
 /// <summary>How a list's posts are laid out. Module.Site draws these itself, from each post's title, summary, picture and date.</summary>
@@ -74,12 +84,12 @@ public static class ListBlocks
     public static IReadOnlyList<string> All { get; } = [Lead, List, Digest, Cards, Feature, Carousel, Reel];
 }
 
-/// <summary>Where a <c>posts</c> region takes its posts: all of them, a section term, a post kind or a concept.</summary>
+/// <summary>Where a <c>posts</c> region takes its posts: all of them, a section term, a post kind, a concept or the page's own.</summary>
 public sealed record RegionSource
 {
     public string Kind { get; init; } = "";
 
-    /// <summary>The term's or concept's id (or slug), or the post kind's key; null for <c>latest</c>.</summary>
+    /// <summary>The term's or concept's id (or slug), or the post kind's key; null for <c>latest</c> and <c>page</c>.</summary>
     public string? Value { get; init; }
 }
 
@@ -248,7 +258,7 @@ public sealed partial record SiteTemplateSet
         if (region.Limit is { } limit && (!list || limit < 1 || limit > max))
             add(list ? $"{name}: the number of posts is 1 to {max}." : $"{name}: only a list takes a number of posts.");
 
-        if (region.Type == RegionTypes.Posts) CheckSource(add, name, region.Source);
+        if (region.Type == RegionTypes.Posts) CheckSource(add, kind, name, region.Source);
         else if (region.Source is not null) add($"{name}: only a posts region takes a source.");
 
         if (region.Type == RegionTypes.Widgets)
@@ -273,13 +283,13 @@ public sealed partial record SiteTemplateSet
         else CheckWords(add, name, "text", region.Text, TextMaxLength);
     }
 
-    private static void CheckSource(Action<string> add, string name, RegionSource? source)
+    private static void CheckSource(Action<string> add, string kind, string name, RegionSource? source)
     {
-        if (source is null || !SourceKinds.All.Contains(source.Kind))
-            add($"{name}: choose a source ({string.Join(", ", SourceKinds.All)}).");
-        else if (source.Kind == SourceKinds.Latest)
+        if (source is null || !PageKinds.SourcesOf(kind).Contains(source.Kind))
+            add($"{name}: choose a source ({string.Join(", ", PageKinds.SourcesOf(kind))}).");
+        else if (source.Kind is SourceKinds.Latest or SourceKinds.Page)
         {
-            if (source.Value is not null) add($"{name}: the latest posts take no value.");
+            if (source.Value is not null) add($"{name}: the {(source.Kind == SourceKinds.Latest ? "latest" : "page's own")} posts take no value.");
         }
         // The value goes into an address Module.Site asks Content for.
         else if (!IsAddressPart(source.Value))

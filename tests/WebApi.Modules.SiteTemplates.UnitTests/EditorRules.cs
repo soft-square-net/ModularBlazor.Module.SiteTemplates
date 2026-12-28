@@ -18,7 +18,10 @@ public class EditorRules
         EditorLists.Blocks.ShouldBe(ListBlocks.All);
         EditorLists.MaxRegionsPerRow.ShouldBe(SiteTemplateSet.MaxRegionsPerRow);
         foreach (var kind in PageKinds.All)
+        {
             EditorLists.AreasOf(kind).ShouldBe(PageKinds.WidgetAreasOf(kind), ignoreOrder: true);
+            EditorLists.SourcesOf(kind).ShouldBe(PageKinds.SourcesOf(kind));
+        }
     }
 
     [Theory]
@@ -72,6 +75,20 @@ public class EditorRules
         var sent = editor.ToSave("  note ").Templates!["home"].Rows!.ElementAt(1).Regions!.Single();
 
         (sent.Area, sent.Text, sent.Title, sent.Source!.Value).ShouldBe((null, null, null, null));
+    }
+
+    [Fact]
+    public void The_pages_own_posts_are_sent_without_a_value()
+    {
+        var editor = new TemplateEditor();
+        editor.Start("section", sidebar: false);
+        var region = editor.Add("section", editor.AddRow("section"), EditorLists.Posts);
+        (region.Source, region.Value) = (EditorLists.Page, "left over");
+
+        var sent = editor.ToSave(null).Templates!["section"].Rows!.ElementAt(1).Regions!.Single();
+
+        (sent.Source!.Kind, sent.Source.Value).ShouldBe(("page", null));
+        Server(editor).Validate().ShouldBeEmpty();
     }
 
     [Fact]

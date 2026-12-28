@@ -95,10 +95,10 @@
                   {
                     <label class="st-field"><span>@L["Posts from"]</span>
                       <select class="mud-input-slot" @bind="r.Source" @bind:after="() => r.Value = null">
-                        @foreach (var s in EditorLists.Sources) { <option value="@s">@L[SourceName(s)]</option> }
+                        @foreach (var s in EditorLists.SourcesOf(_kind)) { <option value="@s">@L[SourceName(s)]</option> }
                       </select>
                     </label>
-                    @if (r.Source != EditorLists.Latest)
+                    @if (!EditorLists.IsWhole(r.Source))
                     {
                       <label class="st-field"><span>@L[SourceName(r.Source)]</span>
                         <input class="mud-input-slot" dir="auto" maxlength="100" list="st-@r.Source" @bind="r.Value" placeholder="@L["Choose or type"]" />
@@ -228,9 +228,9 @@
     region.Limit = region.Type == EditorLists.Posts ? 6 : null;
   }
 
-  // The main list of a section or tag page follows that page's subject, which the preview does not have: it shows the latest.
+  // A section or tag page's own posts follow that page's subject, which the preview does not have: it shows the latest.
   private (string, string?) KeyOf(RegionModel region) =>
-    region.Type == EditorLists.Main || region.Source == EditorLists.Latest ? (EditorLists.Latest, null) : (region.Source, region.Value);
+    region.Type == EditorLists.Main || EditorLists.IsWhole(region.Source) ? (EditorLists.Latest, null) : (region.Source, region.Value);
 
   private IReadOnlyList<PreviewPost>? PostsOf(RegionModel region) => _posts.GetValueOrDefault(KeyOf(region));
 
@@ -280,7 +280,7 @@
 
   private static string SourceName(string source) => source switch
   {
-    EditorLists.Latest => "Latest posts", EditorLists.Term => "A section", EditorLists.Kind => "A post type", _ => "A topic"
+    EditorLists.Latest => "Latest posts", EditorLists.Term => "A section", EditorLists.Kind => "A post type", EditorLists.Page => "This page's posts", _ => "A topic"
   };
 
   private static string AreaName(string area) => area switch
