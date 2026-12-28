@@ -27,6 +27,20 @@ public static class EditorLists
     /// <summary>Where a list on a page of this kind can take its posts: a home page and a post have none of their own.</summary>
     public static IReadOnlyList<string> SourcesOf(string kind) => kind is Home or Post ? [.. Sources.Where(s => s != Page)] : Sources;
 
+    /// <summary>What a page of this kind is about, as a source of posts; null for the home page and a post.</summary>
+    public static string? SubjectOf(string kind) => kind switch
+    {
+        Section => Term, Tag => Concept, Author => Author, PostType => Kind, _ => null
+    };
+
+    /// <summary>
+    /// Where the preview reads a list's posts: those of the page itself are its subject's, the one chosen for the preview
+    /// (null until there is one, and then nothing is read).
+    /// </summary>
+    public static (string Source, string? Value) PreviewSource(string kind, RegionModel region, string? subject) =>
+        region.Type != Main && region.Source != Page ? (region.Source, region.Value)
+        : SubjectOf(kind) is { } own ? (own, subject) : (Latest, null);
+
     /// <summary>A source that needs no choice of what exactly.</summary>
     public static bool IsWhole(string source) => source is Latest or Page;
 
@@ -71,7 +85,8 @@ public sealed class RowModel
 /// <summary>A region of the preview and, for a list, the titles it would show.</summary>
 public sealed record PreviewCell(RegionModel Region, IReadOnlyList<PreviewPost> Posts, bool Hidden = false);
 
-public sealed record PreviewPost(string Id, string Title);
+/// <param name="Picture">Whether it has a picture: a block that opens with a large story prefers one.</param>
+public sealed record PreviewPost(string Id, string Title, bool Picture = false);
 
 /// <summary>
 /// The templates editor's state, with no Blazor in it: load the templates, change the rows and regions of a page kind, then
@@ -171,35 +186,57 @@ public sealed class TemplateEditor
     }
 
     /// <summary>
-    /// The page kind's rows with the posts each list would show, as the site does it: a post shows once, a posts region
-    /// with no posts left is marked as hidden (the site leaves it out), and <paramref name="postsOf"/> gives the posts a region asks from.
+    /// The page kind's rows with the posts each list would show, as the site does it: a post shows once, in a row the block
+    /// that opens with a large story picks first and prefers one with a picture, and a list with no posts left is marked as
+    /// hidden. <paramref name="postsOf"/> gives the posts a region asks from, null when they were not read.
     /// </summary>
     public IReadOnlyList<IReadOnlyList<PreviewCell>> Preview(string kind, Func<RegionModel, IReadOnlyList<PreviewPost>?> postsOf)
     {
         var shown = new HashSet<string>(StringComparer.Ordinal);
         var rows = new List<IReadOnlyList<PreviewCell>>();
-        foreach (var row in Pages.GetValueOrDefault(kind) ?? [])
+        var pages = Pages.GetValueOrDefault(kind) ?? [];
+        var pageSize = pages.SelectMany(r => r.Regions).FirstOrDefault(r => r.Type == EditorLists.Main)?.Limit ?? DefaultPageSize;
+        foreach (var row in pages)
         {
-            var cells = new List<PreviewCell>();
-            foreach (var region in row.Regions)
+            var cells = new Dictionary<RegionModel, PreviewCell>();
+            foreach (var region in row.Regions.OrderBy(r => r.Block switch { "lead" => 0, "feature" or "digest" => 1, _ => 2 }))
             {
                 IReadOnlyList<PreviewPost> posts = [];
                 var hidden = false;
                 if (region.IsList && !(kind == EditorLists.Post && region.Type == EditorLists.Main) && postsOf(region) is { } all)
                 {
-                    var limit = region.Limit ?? (region.Type == EditorLists.Main ? 20 : 6);
                     // The main list is its first page less what was shown above it; a posts region skips and goes on.
                     posts = region.Type == EditorLists.Main
-                        ? [.. all.Take(limit).Where(p => !shown.Contains(p.Id))]
-                        : [.. all.Where(p => !shown.Contains(p.Id)).Take(limit)];
+                        ? [.. all.Take(pageSize).Where(p => !shown.Contains(p.Id))]
+                        : Pick(region, region.Source == EditorLists.Page ? [.. all.Take(pageSize)] : all, shown);
                     shown.UnionWith(posts.Select(p => p.Id));
-                    hidden = region.Type == EditorLists.Posts && posts.Count == 0;
+                    hidden = posts.Count == 0;
                 }
-                cells.Add(new(region, posts, hidden));
+                cells[region] = new(region, posts, hidden);
             }
-            if (cells.Count > 0) rows.Add(cells);
+            if (cells.Count > 0) rows.Add([.. row.Regions.Select(r => cells[r])]);
         }
         return rows;
+    }
+
+    /// <summary>The site's own numbers: its page size unless configured, and how far a block looks for a picture.</summary>
+    private const int DefaultPageSize = 20, PictureReach = 12;
+
+    private static IReadOnlyList<PreviewPost> Pick(RegionModel region, IReadOnlyList<PreviewPost> all, HashSet<string> shown)
+    {
+        var limit = region.Limit ?? 6;
+        var fresh = all.Where(p => !shown.Contains(p.Id));
+        // A section's block that would stand half empty shows again what the page had already.
+        if (!string.IsNullOrEmpty(region.Block) && !EditorLists.IsWhole(region.Source)) fresh = fresh.Concat(all.Where(p => shown.Contains(p.Id)));
+        if (region.Block is not ("lead" or "digest" or "feature")) return [.. fresh.Take(limit)];
+        var near = fresh.Take(limit + PictureReach).ToList();
+        if (near.FindIndex(p => p.Picture) is > 0 and var i)
+        {
+            var first = near[i];
+            near.RemoveAt(i);
+            near.Insert(0, first);
+        }
+        return [.. near.Take(limit)];
     }
 
     public TemplatesSave ToSave(string? comment) => new()

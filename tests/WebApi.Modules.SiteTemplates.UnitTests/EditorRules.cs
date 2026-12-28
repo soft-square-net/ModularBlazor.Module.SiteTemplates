@@ -111,6 +111,61 @@ public class EditorRules
         nothingLeft[1].Single().Hidden.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("section", "term", "culture")]
+    [InlineData("tag", "concept", "culture")]
+    [InlineData("author", "author", "culture")]
+    [InlineData("kind", "kind", "culture")]
+    [InlineData("home", "latest", null)]
+    public void The_preview_reads_the_pages_own_posts_from_its_subject(string kind, string source, string? value)
+    {
+        EditorLists.PreviewSource(kind, new RegionModel { Type = "main" }, "culture").ShouldBe((source, value));
+        if (value is not null) EditorLists.PreviewSource(kind, new RegionModel { Source = "page" }, "culture").ShouldBe((source, value));
+        EditorLists.PreviewSource(kind, new RegionModel { Source = "latest" }, "culture").ShouldBe(("latest", null));
+        EditorLists.PreviewSource(kind, new RegionModel { Source = "term", Value = "sport" }, "culture").ShouldBe(("term", "sport"));
+    }
+
+    [Fact]
+    public void A_section_preview_fills_its_blocks_as_the_site_does()
+    {
+        var editor = new TemplateEditor();
+        editor.Start("section", sidebar: false);
+        var top = editor.AddRow("section");
+        var beside = editor.Add("section", top, EditorLists.Posts);
+        (beside.Source, beside.Block, beside.Limit) = ("page", "digest", 2);
+        var lead = editor.Add("section", top, EditorLists.Posts);
+        (lead.Source, lead.Block, lead.Limit) = ("page", "lead", 1);
+        editor.MoveRow("section", top, -1);
+        editor.Add("section", editor.AddRow("section"), EditorLists.Posts).Limit = 2; // the latest posts
+        PreviewPost[] own = [new("a", "A"), new("b", "B", Picture: true), new("c", "C"), new("d", "D", Picture: true)];
+        PreviewPost[] latest = [new("x", "X"), new("a", "A"), new("y", "Y")];
+
+        var rows = editor.Preview("section", r => r.Type == "main" || r.Source == "page" ? own : latest);
+
+        string Ids(int row, int cell) => string.Concat(rows[row][cell].Posts.Select(p => p.Id));
+        Ids(0, 1).ShouldBe("b"); // the lead picks first, a story with a picture, wherever its column is
+        Ids(0, 0).ShouldBe("da");
+        Ids(1, 0).ShouldBe("c");
+        Ids(2, 0).ShouldBe("xy");
+        rows.SelectMany(r => r).ShouldAllBe(c => !c.Hidden);
+    }
+
+    [Fact]
+    public void The_pages_own_posts_stop_at_its_first_page()
+    {
+        var editor = new TemplateEditor();
+        editor.Start("section", sidebar: false);
+        editor.Pages["section"][0].Regions[0].Limit = 2;
+        var more = editor.Add("section", editor.AddRow("section"), EditorLists.Posts);
+        more.Source = "page";
+
+        var rows = editor.Preview("section", _ => [new("a", "A"), new("b", "B"), new("c", "C")]);
+
+        rows[1].Single().Hidden.ShouldBeTrue(); // c is on the section's second page
+        (more.Source, more.Block) = ("term", "cards");
+        editor.Preview("section", _ => [new("a", "A")])[1].Single().Posts.Single().Id.ShouldBe("a"); // a section's block repeats
+    }
+
     [Fact]
     public void A_layout_is_kept_for_a_list_and_checked()
     {

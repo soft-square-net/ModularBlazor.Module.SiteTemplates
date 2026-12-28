@@ -162,8 +162,23 @@
           <div class="st-head">
             <h2 class="mud-typography mud-typography-h6">@L["Preview"]</h2>
             <span class="st-spacer"></span>
+            @if (EditorLists.SubjectOf(_kind) is not null)
+            {
+              <label class="st-field"><span>@L["Preview for"]</span>
+                @if (SubjectsOf(_kind) is { Count: > 0 } subjects)
+                {
+                  <select class="mud-input-slot" dir="auto" @key="_kind" @bind:get="Subject" @bind:set="SetSubjectAsync" disabled="@Busy">
+                    @foreach (var s in subjects) { <option value="@s.Value">@s.Label</option> }
+                  </select>
+                }
+                else
+                {
+                  <input class="mud-input-slot" dir="auto" maxlength="100" @key="_kind" @bind:get="Subject" @bind:set="SetSubjectAsync" placeholder="@L["Choose or type"]" />
+                }
+              </label>
+            }
             <label class="st-field"><span>@L["Language"]</span>
-              <select class="mud-input-slot" @bind="_language" @bind:after="() => _posts.Clear()">
+              <select class="mud-input-slot" @bind="_language" @bind:after="RefreshPostsAsync" disabled="@Busy">
                 <option value="ar">العربية</option>
                 <option value="en">English</option>
               </select>
@@ -188,6 +203,7 @@
 @code {
   private readonly TemplateEditor _editor = new();
   private readonly Dictionary<(string Source, string? Value), IReadOnlyList<PreviewPost>?> _posts = [];
+  private readonly Dictionary<string, string?> _subjects = [];
   private IReadOnlyList<Suggestion> _sections = [], _concepts = [], _postKinds = [];
   private TemplatesDto? _current;
   private bool _loaded;
@@ -228,9 +244,24 @@
     region.Limit = region.Type == EditorLists.Posts ? 6 : null;
   }
 
-  // A section or tag page's own posts follow that page's subject, which the preview does not have: it shows the latest.
-  private (string, string?) KeyOf(RegionModel region) =>
-    region.Type == EditorLists.Main || EditorLists.IsWhole(region.Source) ? (EditorLists.Latest, null) : (region.Source, region.Value);
+  private (string Source, string? Value) KeyOf(RegionModel region) => EditorLists.PreviewSource(_kind, region, Subject);
+
+  /// <summary>The section, tag, author or post type the preview stands for: the one chosen, else the first there is.</summary>
+  private string? Subject => _subjects.GetValueOrDefault(_kind) ?? SubjectsOf(_kind).FirstOrDefault()?.Value;
+
+  private IReadOnlyList<Suggestion> SubjectsOf(string kind) => EditorLists.SubjectOf(kind) switch
+  {
+    EditorLists.Term => _sections, EditorLists.Concept => _concepts, EditorLists.Kind => _postKinds, _ => []
+  };
+
+  private Task SetSubjectAsync(string? subject)
+  {
+    _subjects[_kind] = string.IsNullOrWhiteSpace(subject) ? null : subject.Trim();
+    return RefreshPostsAsync();
+  }
+
+  /// <summary>Another section or language: the posts shown follow it; before they were asked for, nothing is read.</summary>
+  private Task RefreshPostsAsync() => _posts.Count > 0 ? LoadPostsAsync() : Task.CompletedTask;
 
   private IReadOnlyList<PreviewPost>? PostsOf(RegionModel region) => _posts.GetValueOrDefault(KeyOf(region));
 
