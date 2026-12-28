@@ -85,6 +85,26 @@ public class TemplateRules
     public void A_region_takes_only_what_its_type_needs(Region region, string expected) =>
         Sample.Set("home", [Sample.Main()], [region]).Validate().ShouldHaveSingleItem().ShouldContain(expected);
 
+    [Theory]
+    [InlineData("section", true)]
+    [InlineData("tag", true)]
+    [InlineData("author", true)]
+    [InlineData("kind", true)]
+    [InlineData("home", false)]
+    [InlineData("post", false)]
+    public void Only_a_page_about_something_has_posts_of_its_own(string kind, bool valid)
+    {
+        SiteTemplateSet Page(string? value = null) => Sample.Set(kind, [Sample.Latest("lead") with { Source = new() { Kind = "page", Value = value } }], [Sample.Main()]);
+
+        if (!valid)
+        {
+            Page().Validate().ShouldHaveSingleItem().ShouldContain("choose a source (latest, term, kind, concept)");
+            return;
+        }
+        Page().Validate().ShouldBeEmpty();
+        Page("sport").Validate().ShouldHaveSingleItem().ShouldContain("no value");
+    }
+
     [Fact]
     public void A_widget_area_is_placed_once()
     {
